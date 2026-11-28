@@ -76,6 +76,10 @@
 
       integer wklng
       parameter (wklng=10)
+c     least number of columns of the wall stack (the positions along a
+c     tile of the wall heat labels)
+      integer nwcol
+      parameter (nwcol=65)
 
 #ifndef PSR
       character*40, allocatable, save ::
@@ -99,7 +103,8 @@
       character*40, save ::
      *  textplel2(0:DEF_NPLS,0:DEF_NPLS),
      *  textwk(0:(DEF_NSD+1)*(DEF_NSD+1),wklng),
-     *  textwwk(0:DEF_NSD-1+DEF_NATM+DEF_NMOL+DEF_NION,wklng)
+     *  textwwk(0:max(DEF_NSD-1+DEF_NATM+DEF_NMOL+DEF_NION,nwcol-1),
+     *  wklng)
       character*19, save ::
      *  textpl(0:DEF_NPLS-1),
      *  textplel(0:DEF_NPLS),
@@ -263,7 +268,8 @@ c     top as scratch
       allocate(textwl(0:nsd-1+natmd+nmold+niond))
       allocate(textwk(0:nsw,wklngd))
       allocate(textewk(0:max(1,natmd,nmold,niond)-1,wklngd))
-      allocate(textwwk(0:nsd-1+natmd+nmold+niond,wklngd))
+      allocate(textwwk(0:max(nsd-1+natmd+nmold+niond,nwcol-1),
+     .  wklngd))
       allocate(textbl(0:0))
       allocate(textni(0:1))
       allocate(textcomponents(0:3))
@@ -322,8 +328,8 @@ c     top as scratch
       allocate(wwrk_hlp(1:nwall))
       allocate(twrk_hlp(1:nwall*ndepth))
       allocate(indt_hlp(1:nwall*ndepth))
-      allocate(wall_stack(1:nwall,0:nsd-1+natmd+nmold+niond,
-     1  1:wklngd+1))
+      allocate(wall_stack(1:nwall,0:max(nsd-1+natmd+nmold+niond,
+     1  nwcol-1),1:wklngd+1))
       allocate(wall_flux(1:nwall,0:nsd-1+natmd+nmold+niond))
       allocate(wall_area(1:nwall))
       allocate(incident_energy(1:nwall,0:nsd-1+natmd+nmold+niond))

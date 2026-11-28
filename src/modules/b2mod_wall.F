@@ -31,7 +31,6 @@ cxpb  Namelist data
      *  backplate_conductance(:),
      *  tile_tilt(:),
      *  tile_gap(:),
-     *  tile_misalign(:),
      *  coating_thickness(:),
      *  deposition(:,:),
      *  monolayer_deposition(:,:),
@@ -77,7 +76,6 @@ cxpb Data file material properties
      *  backplate_conductance(nwall),
      *  tile_tilt(nwall),
      *  tile_gap(nwall),
-     *  tile_misalign(nwall),
      *  coating_thickness(nwall),
      *  deposition(nwall,ntrack),
      *  monolayer_deposition(nwall,ntrack),
@@ -199,7 +197,7 @@ cxpb Data file material properties
      *  layer_thermal_contact,
      *  coating_thickness, coating_material_name,
      *  layer_alloys, inertial_cooling, backplate_conductance,
-     *  tile_tilt, tile_sectors, tile_gap, tile_misalign
+     *  tile_tilt, tile_sectors, tile_gap
 
 cxpb Mapping arrays:
 cxpb A wall element numbered iwall can be found in the B2 grid at the position
@@ -288,7 +286,6 @@ cxpb  Namelist data
      *  backplate_conductance(nwall),
      *  tile_tilt(nwall),
      *  tile_gap(nwall),
-     *  tile_misalign(nwall),
      *  coating_thickness(nwall),
      *  deposition(nwall,ntrack),
      *  monolayer_deposition(nwall,ntrack),
@@ -381,11 +378,10 @@ c     Contact conductance of the back: negative for the default of
 c     cond_coef (active or inertial cooling), zero for an insulated back
       backplate_conductance = -1.0_R8
 c     Toroidal tiles of the element (wall_tiles.F): none; TILE_TILT in
-c     degrees, TILE_GAP and TILE_MISALIGN in metres
+c     degrees, TILE_GAP in metres
       tile_tilt = 0.0_R8
       tile_sectors = 0
       tile_gap = 0.0_R8
-      tile_misalign = 0.0_R8
       surface_material_name = ' '
       coating_material_name = ' '
       bulk_material_name = ' '
@@ -447,7 +443,6 @@ c     degrees, TILE_GAP and TILE_MISALIGN in metres
      *  backplate_conductance,
      *  tile_tilt,
      *  tile_gap,
-     *  tile_misalign,
      *  coating_thickness,
      *  deposition,
      *  monolayer_deposition,
@@ -772,9 +767,6 @@ cxpb For backward compatibility, NRELCONSTITUENTS --> RELCONSTITUENTS
         if (tile_gap(ibnd).ne.0.0_R8)
      .   write(nwrite,'(a9,i4,a2,1es15.8,a1)')
      .     'TILE_GAP(',ibnd,')=',tile_gap(ibnd),','
-        if (tile_misalign(ibnd).ne.0.0_R8)
-     .   write(nwrite,'(a14,i4,a2,1es15.8,a1)')
-     .     'TILE_MISALIGN(',ibnd,')=',tile_misalign(ibnd),','
       end do
       if (plate_model.ge.1) then
 cxpb  Use explicit writing of non-default elements only
