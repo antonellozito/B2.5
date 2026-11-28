@@ -62,7 +62,7 @@ c======================================================================
       integer std_iliin(msurf), add_iliin(msurf), std_z(msurf),
      .  add_z(msurf)
       real (kind=R8) :: std_a(msurf), add_a(msurf), std_t(msurf),
-     .  add_t(msurf), add_p(4,msurf)
+     .  add_t(msurf), add_p(4,msurf), std_tr(2,msurf), add_tr(2,msurf)
       integer, allocatable :: fsurf(:), ez(:)
       real (kind=R8), allocatable :: ea(:), et(:)
       real (kind=R8) :: e, zf, fl, y, erel, h1, h2
@@ -76,7 +76,7 @@ c======================================================================
      .  ' run (no B2.5 wall model), materials from EIRENE'
 c*** EIRENE surfaces
       call eirene_surfaces(msurf,nstd,std_iliin,std_z,std_a,std_t,
-     .  nadd,add_iliin,add_z,add_a,add_t,add_p,ok)
+     .  std_tr,nadd,add_iliin,add_z,add_a,add_t,add_tr,add_p,ok)
       if (.not.ok) then
         write(*,*) 'Wall interaction not estimated: no EIRENE input',
      .    ' in JSON form (eirene.input.json)'
@@ -319,11 +319,13 @@ c*** Surfaces of the EIRENE input in JSON form: for the non-default
 c*** standard surfaces and the additional surfaces (also from the file
 c*** INCLUDE names), their type ILIIN, the atomic number and mass of
 c*** their material (ZNML = 100*mass+number, directly or through their
-c*** SURFMOD) and their temperature (K, from EWALL in eV). The
-c*** additional surfaces also give their ends P1, P2 (cm).
+c*** SURFMOD), their temperature (K, from EWALL in eV) and their
+c*** transparencies TRANSP from the two sides, as given (EIRENE resets
+c*** them to zero on the surfaces with ILIIN <= 0). The additional
+c*** surfaces also give their ends P1, P2 (cm).
 c======================================================================
       subroutine eirene_surfaces(msurf,nstd,std_iliin,std_z,std_a,
-     .  std_t,nadd,add_iliin,add_z,add_a,add_t,add_p,ok)
+     .  std_t,std_tr,nadd,add_iliin,add_z,add_a,add_t,add_tr,add_p,ok)
       use b2mod_types
       use b2mod_constants, only : ev, KBolt
       implicit none
@@ -331,12 +333,13 @@ c======================================================================
       integer, intent(out) :: nstd, nadd, std_iliin(msurf),
      .  std_z(msurf), add_iliin(msurf), add_z(msurf)
       real (kind=R8), intent(out) :: std_a(msurf), std_t(msurf),
-     .  add_a(msurf), add_t(msurf), add_p(4,msurf)
+     .  add_a(msurf), add_t(msurf), add_p(4,msurf), std_tr(2,msurf),
+     .  add_tr(2,msurf)
       logical, intent(out) :: ok
       character(len=:), allocatable :: buf, inc
       integer, parameter :: mmod = 256
       character*80 mname(mmod)
-      real (kind=R8) :: mznml(mmod), mewall(mmod)
+      real (kind=R8) :: mznml(mmod), mewall(mmod), mtr(2,mmod)
       integer nmod, a, b, va, vb, i, n, ia(msurf), ib(msurf)
       real (kind=R8) :: x(3), p4(4)
       character*256 fname
@@ -365,6 +368,7 @@ c surface models
             if (.not.found) mznml(i) = 0.0_R8
             call json_number(buf,ia(i),ib(i),'EWALL',mewall(i),found)
             if (.not.found) mewall(i) = 0.0_R8
+            call json_pair(buf,ia(i),ib(i),'TRANSP',mtr(1,i))
           end do
         end if
       end if
@@ -376,7 +380,7 @@ c non-default standard surfaces
           call json_items(buf,i,n,msurf,ia,ib,nstd)
           do i = 1, nstd
             call surface(buf,ia(i),ib(i),std_iliin(i),std_z(i),
-     .        std_a(i),std_t(i),p4)
+     .        std_a(i),std_t(i),std_tr(1,i),p4)
           end do
         end if
       end if
@@ -396,7 +400,7 @@ c additional surfaces, in this file or the one it includes
                 call json_items(inc,i,n,msurf,ia,ib,nadd)
                 do i = 1, nadd
                   call surface(inc,ia(i),ib(i),add_iliin(i),add_z(i),
-     .              add_a(i),add_t(i),add_p(1,i))
+     .              add_a(i),add_t(i),add_tr(1,i),add_p(1,i))
                 end do
               end if
             end if
@@ -407,7 +411,7 @@ c additional surfaces, in this file or the one it includes
             call json_items(buf,i,n,msurf,ia,ib,nadd)
             do i = 1, nadd
               call surface(buf,ia(i),ib(i),add_iliin(i),add_z(i),
-     .          add_a(i),add_t(i),add_p(1,i))
+     .          add_a(i),add_t(i),add_tr(1,i),add_p(1,i))
             end do
           end if
         end if
@@ -416,12 +420,13 @@ c additional surfaces, in this file or the one it includes
 
       contains
 
-c Type, material, temperature and ends of the surface object buf(i:j)
-      subroutine surface(txt,i,j,iliin,iz,am2,tk,p)
+c Type, material, temperature, transparencies and ends of the surface
+c object buf(i:j)
+      subroutine surface(txt,i,j,iliin,iz,am2,tk,tr,p)
       character(len=*), intent(in) :: txt
       integer, intent(in) :: i, j
       integer, intent(out) :: iliin, iz
-      real (kind=R8), intent(out) :: am2, tk, p(4)
+      real (kind=R8), intent(out) :: am2, tk, tr(2), p(4)
       real (kind=R8) :: v, znml, ewall
       character*80 smod
       character*200 num
@@ -432,12 +437,14 @@ c Type, material, temperature and ends of the surface object buf(i:j)
       if (f) iliin = nint(v)
       znml = 0.0_R8
       ewall = 0.0_R8
+      tr = 0.0_R8
       call json_string(txt,i,j,'SURFMOD',smod)
       if (smod.ne.' ') then
         do k = 1, nmod
           if (trim(adjustl(mname(k))).eq.trim(adjustl(smod))) then
             znml = mznml(k)
             ewall = mewall(k)
+            tr = mtr(:,k)
             exit
           end if
         end do
@@ -446,6 +453,7 @@ c Type, material, temperature and ends of the surface object buf(i:j)
         if (.not.f) znml = 0.0_R8
         call json_number(txt,i,j,'EWALL',ewall,f)
         if (.not.f) ewall = 0.0_R8
+        call json_pair(txt,i,j,'TRANSP',tr)
       end if
       iz = mod(nint(znml),100)
       am2 = real(nint(znml)/100,R8)
@@ -469,6 +477,27 @@ c Type, material, temperature and ends of the surface object buf(i:j)
       end do
       return
       end subroutine surface
+
+c The two numbers of the array that is the value of key in the object
+c txt(i:j), zero if absent
+      subroutine json_pair(txt,i,j,key,v)
+      character(len=*), intent(in) :: txt, key
+      integer, intent(in) :: i, j
+      real (kind=R8), intent(out) :: v(2)
+      character*200 num
+      integer k, l, m
+      v = 0.0_R8
+      call json_value(txt,i,j,key,l,m)
+      if (l.le.0 .or. m-l.le.1) return
+      num = ' '
+      num = txt(l+1:min(m-1,l+len(num)))
+      do k = 1, len_trim(num)
+        if (iachar(num(k:k)).lt.32) num(k:k) = ' '
+      end do
+      read(num,*,iostat=k) x(1:2)
+      if (k.eq.0) v = x(1:2)
+      return
+      end subroutine json_pair
 
 c Whole text file into a string, ok false if it cannot be read
       subroutine json_read(fname,buf,ok)

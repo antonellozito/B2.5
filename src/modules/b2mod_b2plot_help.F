@@ -4,8 +4,8 @@
 
       integer nlabels,nfns,nsparameters,nconstants
       integer nwlabels,nelabels,nwfns,ntrgfns
-      parameter(nlabels=526,nfns=240,nsparameters=34,nelabels=51,
-     *     nconstants=10,nefns=50,nwfns=62,nwlabels=165,ntrgfns=89)
+      parameter(nlabels=526,nfns=240,nsparameters=35,nelabels=51,
+     *     nconstants=10,nefns=50,nwfns=64,nwlabels=186,ntrgfns=89)
 
       integer, save ::
      * dimensions(nlabels), wdimensions(nwlabels), edimensions(nelabels)
@@ -1186,6 +1186,38 @@
       data wdescriptions(165:165) /
      1 'Eirene surface of the element'/
       data wdimensions(165:165) / 1 /
+      data wlabels(166:169) / 'wradel', 'wradsrc', 'wradreg', 'wrad3d' /
+      data wdescriptions(166:169) /
+     1 'Wall radiation load by element (W.m^{-2})',
+     2 'Wall radiation load by source (W.m^{-2})',
+     3 'Wall radiation load by emitting region (W.m^{-2})',
+     4 'Wall load of the radiation density on the stack (W.m^{-2})'/
+      data wdimensions(166:169) / 2, 2, 2, 2 /
+      data wlabels(170:186) /
+     1 'wthload', 'wthlpl', 'wthlrad', 'wthlneu', 'wthclass',
+     2 'wthsurf', 'wthmean', 'wthir', 'wthirmn',
+     3 'wthdir', 'wthupk', 'wthsect', 'wthtor', 'wthirtor',
+     4 'wthhist', 'wthparts', 'wthemis' /
+      data wdescriptions(170:186) /
+     1 'Heat load of the wall elements (W.m^{-2})',
+     2 'Plasma heat load (W.m^{-2})',
+     3 'Radiation heat load (W.m^{-2})',
+     4 'Neutrals heat load (W.m^{-2})',
+     5 'Wall heat class of the element',
+     6 'Surface temperature, hottest point (K)',
+     7 'Surface temperature, mean over the tile (K)',
+     8 'IR radiance, hottest point (W.m^{-2}.sr^{-1})',
+     9 'IR radiance, mean over the tile (W.m^{-2}.sr^{-1})',
+     * 'Toroidal direction of the tiles',
+     1 'Position of the hottest point along the tile',
+     2 'Tile sectors',
+     3 'Surface temperature along the tile (K)',
+     4 'IR radiance along the tile (W.m^{-2}.sr^{-1})',
+     5 'Hottest surface temperature in time (K)',
+     6 'Heat loads of the tile parts (W.m^{-2})',
+     7 'Emissivity of the surface'/
+      data wdimensions(170:186) /
+     1 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1 /
       data efns /
      1 'edims', 'sumt' , 'esurf', 'eabs' , 'esumz',
      2 'em+'  , 'em-'  , 'em*'  , 'em/'  , 'rem+' ,
@@ -1210,7 +1242,7 @@
      * 'wlog' , 'wln'     , 'wsqrt', 'wexp' , 'wzrng',
      1 'wchs' , 'wtos'    , 'wtot' , 'wpos' , 'wsaw' ,
      2 'wallf', 'outpw'   , 'wprt' , 'wtab' , 'wlld' ,
-     3 'woff' , 'wlist'/
+     3 'woff' , 'wlist'   , 'wthget', 'wthset'/
       data trgfns /
      1 'logtrg'  , 'lintrg'  , 'tclvs'   , 'tclvd'   , 'tclvn'   ,
      2 'trg.w'   , 'trg.z'   , 'sumtrgw' , 'sumtrgz' , 'inttrgw' ,
@@ -1317,7 +1349,7 @@
      4 'uedgegrd', 'expf' , 'outp', 'pdev'    , 'mprt',
      5 'mtab'    , 'amju' , 'adas', 'wallblbl', 'trgblbl',
      6 'glbl'    , 'wlbl' , 'tlbl', 'wslbl'   , 'tranprof',
-     7 'elbl'    , 'eslbl', 'xlab', 'ylab'/
+     7 'elbl'    , 'eslbl', 'xlab', 'ylab', 'csaw'/
       data constant_name /
      1 'me'    ,'mp' , 'ev'  , 'qe'   , 'mu0',
      2 'eps0'  ,'pi' , 'c'   , 'avogr', 'kbolt'/

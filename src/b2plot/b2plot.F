@@ -29,6 +29,7 @@ c 2002-09-11: logic revised
       use b2mod_b2plot_debug
       use b2mod_b2plot_values
       use b2mod_b2plot_wall_loading
+      use b2mod_b2plot_wall_heat, only : wh_namelist
       use b2mod_user_namelist
       use b2mod_boundary_namelist
       use b2mod_neutrals_namelist
@@ -1008,7 +1009,9 @@ cxpb  Bring in wall data and compute oft-needed wall quantities
       call alloc_b2mod_wall_elements(nwall)
       call init_wall_elements(mpg,geo)
       call read_b2mod_wall_namelist(99,'    ',found)
-      allocate(wall_tmp(1:nwall,0:nsd_local-1+natmi+nmoli+nioni),
+      wh_namelist = found
+      allocate(wall_tmp(1:nwall,0:max(nsd_local-1+natmi+nmoli+nioni,
+     *   nwcol-1)),
      *   trg_tmp(1:nwall,1:ndepth_nml))
       call alloc_b2mod_b2plot_wall(nsd_local,natmi,nmoli,nioni,
      *   nwall,ndepth_nml,wklng)
@@ -7821,7 +7824,9 @@ c
       end subroutine select_parameters
 
       subroutine select_command
-      integer i,is,ix,iy,iCv,iCv1,iCv2
+      integer i,is,ix,iy,iCv,iCv1,iCv2,ios,ncol
+      real(kind=R8), allocatable :: cvdat(:,:)
+      character*40, allocatable :: cvtxt(:)
 #ifdef WG_TODO
       integer in,ixr,iyt
       real(kind=R8) :: b0r0
@@ -8264,6 +8269,34 @@ cdpc still in testing phase
           write(99,'(a60)') 'output from b2pl.exe'
           close(99)
 #endif
+        case('csaw')     ! reads external data onto the matrix stack:
+!                          ncol values per cell, a line per cell iCv
+          stack_req=(/1,0,1,0,0,0,0/)
+          if(bad_args(stack_req)) return
+          arg=spop(sstack,isstack)
+          ncol=ipop(istack,iistack)
+          if(ncol.lt.1 .or. ncol.gt.size(work,2)) then
+            write(*,*) 'csaw: number of columns out of range:',ncol
+            return
+          endif
+          allocate(cvdat(mpg%nCv,0:ncol-1), cvtxt(0:ncol-1))
+          open(99,file=trim(arg),status='old',action='read',iostat=ios)
+          if(ios.eq.0) then
+            do iCv=1,mpg%nCv
+              read(99,*,iostat=ios) cvdat(iCv,0:ncol-1)
+              if(ios.ne.0) exit
+            enddo
+            close(99)
+          endif
+          if(ios.ne.0) then
+            write(*,*) 'csaw: cannot read ',mpg%nCv,' lines of ',ncol,
+     1        ' values from ',trim(arg)
+          else
+            cvtxt=' '
+            call copy(cvdat,1.0_R8,ncol,cvtxt)
+            graphlabel(iwrk)=arg
+          endif
+          deallocate(cvdat, cvtxt)
         case('expf')     ! add experimental data to plot
           if(bad_args(stack_req)) return
           expfile=spop(sstack,isstack)
@@ -10056,8 +10089,10 @@ c face area (as the target fluxes of b2time.nc over dsLT, dsRT)
       integer i
       integer ibnd, itrack
       integer k, igrp
+      real (kind=R8), allocatable :: wq(:,:)
+      character*40, allocatable :: wtext(:)
       external wall_estimates, eirene_wall_init, eirene_wall_field,
-     .  eirene_wall_copy
+     .  eirene_wall_copy, b2pwrdparts, b2pwrdfield, wall_heat_field
 
       cflag=.true.
       select case(cval)
@@ -11024,6 +11059,89 @@ c normalised weights is 1
             endif
           enddo
           call wall_copy(wall_tmp,1.0_R8,nz,texttrack)
+        case('wradel','wradsrc','wradreg')
+!         wallrad split into parts that add up to it
+          select case(cval)
+          case('wradel')
+            description='Wall radiation load by element (W.m^{-2})'
+            k=1
+          case('wradsrc')
+            description='Wall radiation load by source (W.m^{-2})'
+            k=2
+          case default
+            description=
+     .       'Wall radiation load by emitting region (W.m^{-2})'
+            k=3
+          end select
+          allocate(wq(nbnd,size(wall_tmp,2)), wtext(size(wall_tmp,2)))
+          call b2pwrdparts(k,nbnd,r1,z1,r2,z2,size(wall_tmp,2),wq,nz,
+     .      wtext)
+          wall_tmp(1:nbnd,0:nz-1)=wq(1:nbnd,1:nz)
+          if (nz.gt.0) call wall_copy(wall_tmp,1.0_R8,nz,wtext)
+          deallocate(wq, wtext)
+          if (nz.le.0) cflag=.false.
+        case('wrad3d')
+!         wall load of the radiation density on the matrix stack
+          stack_req=(/0,0,0,1,0,0,0/)
+          if(bad_args(stack_req)) return
+          description='Wall load of the radiation density (W.m^{-2})'
+          nz=ndim(2,iwrk)
+          allocate(wq(nbnd,nz), wtext(nz))
+          call b2pwrdfield(work(1,0,iwrk),nz,nbnd,r1,z1,r2,z2,wq)
+          wall_tmp(1:nbnd,0:nz-1)=wq(1:nbnd,1:nz)
+          wtext(1:nz)=textwk(0:nz-1,iwrk)
+          iwrk=iwrk-1
+          call wall_copy(wall_tmp,1.0_R8,nz,wtext)
+          deallocate(wq, wtext)
+        case('wthload','wthlpl','wthlrad','wthlneu','wthclass',
+     .       'wthsurf','wthmean','wthir','wthirmn','wthdir',
+     .       'wthupk','wthsect','wthtor','wthirtor','wthhist',
+     .       'wthparts','wthemis')
+!         wall heat (wall_heat.F) on the B2.5 wall elements
+          select case(cval)
+          case('wthload')
+            description='Heat load of the wall elements (W.m^{-2})'
+          case('wthlpl')
+            description='Plasma heat load (W.m^{-2})'
+          case('wthlrad')
+            description='Radiation heat load (W.m^{-2})'
+          case('wthlneu')
+            description='Neutrals heat load (W.m^{-2})'
+          case('wthclass')
+            description='Wall heat class of the element'
+          case('wthsurf')
+            description='Surface temperature, hottest point (K)'
+          case('wthmean')
+            description='Surface temperature, mean over the tile (K)'
+          case('wthir')
+            description=
+     .       'IR radiance, hottest point (W.m^{-2}.sr^{-1})'
+          case('wthirmn')
+            description=
+     .       'IR radiance, mean over the tile (W.m^{-2}.sr^{-1})'
+          case('wthdir')
+            description='Toroidal direction of the tiles'
+          case('wthupk')
+            description='Position of the hottest point along the tile'
+          case('wthsect')
+            description='Tile sectors'
+          case('wthtor')
+            description='Surface temperature along the tile (K)'
+          case('wthirtor')
+            description=
+     .       'IR radiance along the tile (W.m^{-2}.sr^{-1})'
+          case('wthhist')
+            description='Hottest surface temperature in time (K)'
+          case('wthparts')
+            description='Heat loads of the tile parts (W.m^{-2})'
+          case('wthemis')
+            description='Emissivity of the surface'
+          end select
+          allocate(wtext(size(wall_tmp,2)))
+          call wall_heat_field(cval,ns,wall_tmp,nwall,size(wall_tmp,2),
+     .      nz,wtext)
+          call wall_copy(wall_tmp,1.0_R8,nz,wtext)
+          deallocate(wtext)
         case default WVALUE
           cflag=.false.
       END SELECT WVALUE
@@ -11040,6 +11158,7 @@ c normalised weights is 1
 
       subroutine select_wall_command
       integer i, is, ix, iy, iclv, iseg, iCv
+      external wall_heat_write, wall_heat_read
 
       cflag=.true.
       WFVALUE: select case (cval)
@@ -11929,6 +12048,14 @@ c normalised weights is 1
           call pop_stack(stack_req)
         case('woff')     ! turn off wall plots
           call walloff
+        case('wthget')   ! wall heat options and elements to a file
+          stack_req=(/0,0,1,0,0,0,0/)
+          if(bad_args(stack_req)) return
+          call wall_heat_write(spop(sstack,isstack),ns)
+        case('wthset')   ! wall heat options and elements from a file
+          stack_req=(/0,0,1,0,0,0,0/)
+          if(bad_args(stack_req)) return
+          call wall_heat_read(spop(sstack,isstack),ns)
         case default WFVALUE
           cflag=.false.
       END SELECT WFVALUE
