@@ -1,9 +1,8 @@
 c Toroidal tiles of the B2.5 wall elements: the effective tile of an
 c element (TILE_SECTORS tiles around the torus, each tilted toroidally
-c by TILE_TILT degrees, separated by toroidal gaps of TILE_GAP m, each
-c raised by TILE_MISALIGN m above its upstream neighbour), the split of
-c the loads of the element over the tile and the heat conduction in the
-c tile (toroidal position x depth).
+c by TILE_TILT degrees, separated by toroidal gaps of TILE_GAP m), the
+c split of the loads of the element over the tile and the heat
+c conduction in the tile (toroidal position x depth).
 c
 c The cut: the plane of the toroidal direction and the normal of the
 c element (the tiles are uniform along the element: no poloidal gaps).
@@ -14,7 +13,7 @@ c L = per - TILE_GAP (per: the toroidal length of the element over
 c TILE_SECTORS), tilted by TILE_TILT (positive: its top rising along
 c zeta, facing the incoming particles); corners E (bottom, leading),
 c A (top, leading), B (top, trailing), C (bottom, trailing), tile j is
-c tile 0 moved by j (per, TILE_MISALIGN). The surface is the polyline
+c tile 0 moved by j per along zeta. The surface is the polyline
 c E A B C E' ... : edge 1 the leading side (E A), 2 the top (A B), 3 the
 c trailing side (B C), 4 the floor of the gap (C E'), which belongs to
 c the next tile. Points on the tile: along the top from A, down the
@@ -24,23 +23,22 @@ c Loads, per unit length of the element and per tile (W/m): the
 c field-aligned heat flux of the element (W/m^2 of the element)
 c deposited where the field lines (electrons, tile_fieldline) or the ion
 c orbits (tile_gyro) first cross the surface, from one period of the
-c array mapped onto tile 0 (exact power: q0 (per + TILE_MISALIGN /
-c tan theta) per tile, theta the angle of the field lines to the
-c element in the cut), the other loads spread evenly on the top
+c array mapped onto tile 0 (exact power: q0 per per tile), the other
+c loads spread evenly on the top
 c (tile_loads). Conduction: tile2d_steady, tile2d_transient.
 
 c..................................................................
 c Shape of the tiles of element ibnd in the cut (torl: toroidal length
 c of the element): corners vz, vy (E, A, B, C) of tile 0, its period
-c (tp, tm), the length of its top tlen and its depth.
-      subroutine tile_shape(ibnd,torl,vz,vy,tp,tm,tlen,depth)
+c tp, the length of its top tlen and its depth.
+      subroutine tile_shape(ibnd,torl,vz,vy,tp,tlen,depth)
       use b2mod_types
       use b2mod_constants
       use b2mod_wall
       implicit none
       integer, intent(in) :: ibnd
       real(kind=R8), intent(in) :: torl
-      real(kind=R8), intent(out) :: vz(4), vy(4), tp, tm, tlen, depth
+      real(kind=R8), intent(out) :: vz(4), vy(4), tp, tlen, depth
 
       real(kind=R8) :: dl, cd, sd, h
       external xertst
@@ -48,7 +46,6 @@ c (tp, tm), the length of its top tlen and its depth.
       call xertst(tile_sectors(ibnd).gt.0,
      . 'tile_shape: TILE_SECTORS must be positive')
       tp = torl/real(tile_sectors(ibnd),R8)
-      tm = tile_misalign(ibnd)
       dl = tp-tile_gap(ibnd)
       depth = plate_thickness(ibnd)
       call xertst(dl.gt.0.0_R8 .and. tile_gap(ibnd).ge.0.0_R8,
@@ -60,7 +57,7 @@ c (tp, tm), the length of its top tlen and its depth.
       cd = cos(tile_tilt(ibnd)*pi/180.0_R8)
       sd = sin(tile_tilt(ibnd)*pi/180.0_R8)
       tlen = dl/cd
-      h = dl*sd/cd-tm
+      h = dl*sd/cd
       call xertst(tile_gap(ibnd)*cd-h*sd.ge.0.0_R8,
      . 'tile_shape: the tiles overlap (TILE_GAP too small)')
       vz(2) = 0.0_R8
@@ -343,12 +340,12 @@ c per unit c) is put exactly on uniform pieces. Adds to qtop(nx),
 c qlead(nz), qtrail(nz) (W/m into each node) and pw(4) (W/m: leading
 c side, top, trailing side, floor of the gap); info 1: the tiles shadow
 c each other entirely (nothing deposited).
-      subroutine tile_fieldline(vz,vy,tp,tm,dz,dn,sina0,q0,tlen,depth,
+      subroutine tile_fieldline(vz,vy,tp,dz,dn,sina0,q0,tlen,depth,
      .  nx,xg,nz,zg,qtop,qlead,qtrail,pw,info)
       use b2mod_types
       implicit none
       integer, intent(in) :: nx, nz
-      real(kind=R8), intent(in) :: vz(4), vy(4), tp, tm, dz, dn, sina0,
+      real(kind=R8), intent(in) :: vz(4), vy(4), tp, dz, dn, sina0,
      .  q0, tlen, depth, xg(nx), zg(nz)
       real(kind=R8), intent(inout) :: qtop(nx), qlead(nz), qtrail(nz),
      .  pw(4)
@@ -370,13 +367,13 @@ c each other entirely (nothing deposited).
       wz(1:4) = vz
       wy(1:4) = vy
       wz(5) = vz(1)+tp
-      wy(5) = vy(1)+tm
+      wy(5) = vy(1)
       do i = 1, 5
         cv(i) = nhz*wz(i)+nhn*wy(i)
         lv(i) = dhz*wz(i)+dhn*wy(i)
       enddo
-      dc = nhz*tp+nhn*tm
-      dl = dhz*tp+dhn*tm
+      dc = nhz*tp
+      dl = dhz*tp
       if (dc.le.0.0_R8) then
         info = 1
         return
@@ -457,14 +454,14 @@ c gyrophase, energy and pitch): the total is exact (q0 |d_cut| / sina0
 c times the period across the field lines), its spread sampled. Adds
 c to qtop, qlead, qtrail, pw as tile_fieldline; nfall: orbits put on
 c their field line (no crossing found).
-      subroutine tile_gyro(vz,vy,tp,tm,dz,dn,u1z,u1n,u2z,u2n,sina0,
+      subroutine tile_gyro(vz,vy,tp,dz,dn,u1z,u1n,u2z,u2n,sina0,
      .  q0,ti,amass,zion,bmag,nsamp,tlen,depth,nx,xg,nz,zg,qtop,qlead,
      .  qtrail,pw,nfall)
       use b2mod_types
       use b2mod_constants
       implicit none
       integer, intent(in) :: nsamp, nx, nz
-      real(kind=R8), intent(in) :: vz(4), vy(4), tp, tm, dz, dn, u1z,
+      real(kind=R8), intent(in) :: vz(4), vy(4), tp, dz, dn, u1z,
      .  u1n, u2z, u2n, sina0, q0, ti, amass, zion, bmag, tlen, depth,
      .  xg(nx), zg(nz)
       real(kind=R8), intent(inout) :: qtop(nx), qlead(nz), qtrail(nz),
@@ -498,17 +495,17 @@ c their field line (no crossing found).
       wz(1:4) = vz
       wy(1:4) = vy
       wz(5) = vz(1)+tp
-      wy(5) = vy(1)+tm
+      wy(5) = vy(1)
       do i = 1, 5
         cv(i) = nhz*wz(i)+nhn*wy(i)
         lv(i) = dhz*wz(i)+dhn*wy(i)
-        eta(i) = wy(i)-tm/tp*wz(i)
+        eta(i) = wy(i)
       enddo
-      dc = nhz*tp+nhn*tm
-      dl = dhz*tp+dhn*tm
+      dc = nhz*tp
+      dl = dhz*tp
       if (dc.le.0.0_R8) return
       etamax = maxval(eta)
-      etad = dhn-tm/tp*dhz
+      etad = dhn
       zmin = minval(wz)
       zmax = maxval(wz)
       ucut = sqrt(u1z**2+u1n**2+u2z**2+u2n**2)
@@ -540,11 +537,10 @@ c       guiding centre motion per radian of gyrophase
         a1n = rho*u1n
         a2z = rho*u2z
         a2n = rho*u2n
-c       start above the surface (eta: height above the staircase)
+c       start above the surface (eta: height above the tiles)
         cs = cv(3)-dc+dc*tile_halton(is,2)
         psi0 = 2.0_R8*pi*tile_halton(is,3)
-        lam = (etamax+rho*ucut*(1.0_R8+abs(tm/tp))+1.0e-6_R8*tp
-     .    -(cs*nhn-tm/tp*cs*nhz))/etad
+        lam = (etamax+rho*ucut+1.0e-6_R8*tp-cs*nhn)/etad
         gz = cs*nhz+lam*dhz
         gn = cs*nhn+lam*dhn
         psi = psi0
@@ -565,7 +561,7 @@ c         whole gyrations while every edge stays clear of the orbit
               ez = -tn
               en = tz
               hz = wz(ie)+real(jj,R8)*tp
-              hn = wy(ie)+real(jj,R8)*tm
+              hn = wy(ie)
               sl = ez*(gz-hz)+en*(gn-hn)
      .          -sqrt((ez*a1z+en*a1n)**2+(ez*a2z+en*a2n)**2)
               kl = 0.0_R8
@@ -628,7 +624,7 @@ c         (drift plus sinusoid) in the step
                 ez = -tn
                 en = tz
                 hz = wz(ie)+real(jj,R8)*tp
-                hn = wy(ie)+real(jj,R8)*tm
+                hn = wy(ie)
                 d1 = ez*(gz+az*(psa-psi)+a1z*sin(psa)+a2z*cos(psa)-hz)
      .            +en*(gn+an*(psa-psi)+a1n*sin(psa)+a2n*cos(psa)-hn)
                 if (d1.lt.0.0_R8) cycle
@@ -728,14 +724,14 @@ c on it).
       integer, intent(out) :: nfall, info
 
       integer i, nz
-      real(kind=R8) :: vz(4), vy(4), tp, tm, tlen, depth, sina0, dz,
+      real(kind=R8) :: vz(4), vy(4), tp, tlen, depth, sina0, dz,
      .  dn, u1z, u1n, u2z, u2n, zg(ndepth_nml), qs, w, bmag
       external tile_shape, tile_direction, tile_grid, tile_fieldline,
      .  tile_gyro
 
       nz = ndepth_nml
       zg(1:nz) = target_depth(ibnd,1:nz)
-      call tile_shape(ibnd,torl,vz,vy,tp,tm,tlen,depth)
+      call tile_shape(ibnd,torl,vz,vy,tp,tlen,depth)
       call tile_grid(ibnd,tlen,nx,xg)
       call tile_direction(rn,zn,br,bz,bphi,sina0,dz,dn,u1z,u1n,u2z,
      .  u2n)
@@ -747,15 +743,15 @@ c on it).
       info = 0
       if (sina0.gt.1.0e-10_R8) then
         qs = qo
-        call tile_fieldline(vz,vy,tp,tm,dz,dn,sina0,qe,tlen,depth,
+        call tile_fieldline(vz,vy,tp,dz,dn,sina0,qe,tlen,depth,
      .    nx,xg,nz,zg,qtop,qlead,qtrail,pw,info)
         if (nsamp.gt.0) then
           bmag = sqrt(br**2+bz**2+bphi**2)
-          call tile_gyro(vz,vy,tp,tm,dz,dn,u1z,u1n,u2z,u2n,sina0,qi,
+          call tile_gyro(vz,vy,tp,dz,dn,u1z,u1n,u2z,u2n,sina0,qi,
      .      ti,amass,zion,bmag,nsamp,tlen,depth,nx,xg,nz,zg,qtop,
      .      qlead,qtrail,pw,nfall)
         else
-          call tile_fieldline(vz,vy,tp,tm,dz,dn,sina0,qi,tlen,depth,
+          call tile_fieldline(vz,vy,tp,dz,dn,sina0,qi,tlen,depth,
      .      nx,xg,nz,zg,qtop,qlead,qtrail,pw,info)
         endif
       else

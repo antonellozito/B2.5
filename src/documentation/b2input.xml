@@ -7403,14 +7403,6 @@
 				</description>
 			</switch>
 			<switch>
-				<name>TILE_MISALIGN</name>
-				<default>0.0</default>
-				<type>real array of size (NWALL)</type>
-				<description>
-					Contains the height (in metres) by which each tile of wall element (iwall) is raised above its upstream neighbour (TILE_SECTORS): the step at the leading edge is the rise of the tilted top over a tile less TILE_MISALIGN, and the leading edge is exposed when it falls below the gap times the tangent of the field-line angle. A raised tile receives more power than the element per tile (TILE_MISALIGN over that tangent, times the field-aligned heat flux); a tile lowered by more than the toroidal period times that tangent lies entirely in the shadow of its neighbour.
-				</description>
-			</switch>
-			<switch>
 				<name>DEPOSITION</name>
 				<default>0.0</default>
 				<type>real array of size (NWALL,NTRACK)</type>
