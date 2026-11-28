@@ -352,7 +352,11 @@ c*** 8-point Gauss-Legendre
 c======================================================================
       function wall_heat_planck(t,l1,l2)
       use b2mod_types
+#ifdef CONSTANTS_PROVIDED
+      use b2mod_constants, only : c, KBolt, const_h
+#else
       use b2mod_constants, only : c, KBolt
+#endif
       implicit none
 #     include "emissivity.constants"
       real (kind=R8), intent(in) :: t, l1, l2
