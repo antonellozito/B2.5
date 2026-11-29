@@ -1,5 +1,6 @@
-c GUI data commands guigeom, guifield, guiefld, guivect and guievect:
-c raw grid, overlays and fields for solpsviewer (inactive without)
+c GUI data commands guigeom, guifield, guiefld, guivect, guievect,
+c guifgeom and guiface: raw grid, overlays, fields and face arrays for
+c solpsviewer (inactive without)
 
 c Grid, X-points, overlays and EIRENE mesh (GEOMETRY, OVERLAY, TRIMESH)
       subroutine gui_send_geometry
@@ -694,6 +695,115 @@ c Top of the wall stack as FIELD at the wall elements (location 3)
       deallocate(buf)
       return
       end subroutine gui_send_wfield
+
+c Faces of the B2.5 grid (FACEGEOM): the two vertices and the two cells
+c of each face, its area, its projected area factors (fcQalf) and label
+      subroutine gui_send_fgeom
+      use b2mod_types
+      use b2us_data
+      use b2mod_b2plot_py
+      implicit none
+      real (kind=R4), allocatable :: buf(:)
+      integer :: k
+
+      if (.not.b2py_active) return
+      allocate(buf(mpg%nFc))
+      call b2py_begin(81)
+      call b2py_put_i4(mpg%nFc)
+      do k = 1, 2
+        call b2py_put_i4v(mpg%nFc,mpg%fcVx(1:mpg%nFc,k))
+      end do
+      do k = 1, 2
+        call b2py_put_i4v(mpg%nFc,mpg%fcCv(1:mpg%nFc,k))
+      end do
+      buf = real(geo%fcS(1:mpg%nFc),R4)
+      call b2py_put_r4v(mpg%nFc,buf)
+      do k = 0, 1
+        buf = real(geo%fcQalf(1:mpg%nFc,k),R4)
+        call b2py_put_r4v(mpg%nFc,buf)
+      end do
+      call b2py_put_i4v(mpg%nFc,mpg%fcLbl(1:mpg%nFc))
+      call b2py_end
+      call b2py_flush
+      deallocate(buf)
+      return
+      end subroutine gui_send_fgeom
+
+c A face array of the plasma state (FACEFIELD), both components on every
+c face as B2.5 keeps it (through the face, not per area); nothing for a
+c name it does not know
+      subroutine gui_send_face(name)
+      use b2mod_types
+      use b2us_data
+      use b2mod_b2plot
+      use b2mod_b2plot_py
+      implicit none
+      character*(*), intent(in) :: name
+      real (kind=R8), allocatable :: f(:,:,:)
+      real (kind=R4), allocatable :: buf(:)
+      integer :: is, k, nz
+
+      if (.not.b2py_active) return
+      select case (trim(name))
+      case ('fna','fmo','fna_32','fna_52','fhm','fhp')
+        nz = state%ns
+      case ('fne','fhe','fhi','fht','fch','fhj','fhn')
+        nz = 1
+      case default
+        call b2py_message(2,'guiface: no face array '//trim(name))
+        return
+      end select
+      allocate(f(mpg%nFc,0:1,0:nz-1), buf(mpg%nFc))
+      select case (trim(name))
+      case ('fna')
+        f = state%dv%fna
+      case ('fmo')
+        f = state%dv%fmo
+      case ('fna_32')
+        f = state%dv%fna_32
+      case ('fna_52')
+        f = state%dv%fna_52
+      case ('fhm')
+        f = state%dv%fhm
+      case ('fhp')
+        f = state%dv%fhp
+      case ('fne')
+        f(:,:,0) = state%dv%fne
+      case ('fhe')
+        f(:,:,0) = state%dv%fhe
+      case ('fhi')
+        f(:,:,0) = state%dv%fhi
+      case ('fht')
+        f(:,:,0) = state%dv%fht
+      case ('fch')
+        f(:,:,0) = state%dv%fch
+      case ('fhj')
+        f(:,:,0) = state%dv%fhj
+      case ('fhn')
+        f(:,:,0) = state%dv%fhn
+      end select
+      call b2py_begin(82)
+      call b2py_put_str(trim(name))
+      call b2py_put_i4(mpg%nFc)
+      call b2py_put_i4(nz)
+      do is = 0, nz-1
+        if (nz.eq.1) then
+          call b2py_put_str(' ')
+        else
+          call b2py_put_str(textpl(is))
+        end if
+      end do
+      do is = 0, nz-1
+        do k = 0, 1
+          buf = clip4(f(1:mpg%nFc,k,is))
+          call b2py_put_r4v(mpg%nFc,buf)
+        end do
+      end do
+      call b2py_end
+      call b2py_flush
+      deallocate(f, buf)
+      return
+      end subroutine gui_send_face
 
 c Chord sets of the run (*.chords, read as for b2chords.nc) as OVERLAY
 c role 6, one per set named by its label, each chord sampled in (R, Z)
