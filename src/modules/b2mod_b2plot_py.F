@@ -11,8 +11,6 @@ c the b2plot manual)
       logical, save :: b2py_active = .false., b2py_drawn = .false.
 c Channel opened by gopks of the NCAR replacement (closed by gclks)
       logical, save :: b2py_by_gks = .false.
-c Next trajectories (traj) drawn as an overlay of the GUI (guitraj)
-      logical, save :: b2py_traj = .false.
       integer, save :: b2py_unit = -1
       integer(kind=b2py_i1), allocatable, save :: gbuf(:)
       integer, save :: gnbuf = 0, gop = 0

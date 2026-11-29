@@ -50,7 +50,7 @@ c 2002-09-11: logic revised
      & , only : alloc_b2mod_frtf_nccorr, dealloc_b2mod_frtf_nccorr
       use b2mod_b2plot_py
      & , only : b2py_startup, b2py_shutdown, b2py_sync,
-     &   b2py_help_catalog, b2py_active, b2py_traj
+     &   b2py_help_catalog
       use b2mod_ranges
       use b2us_plasma
       use b2us_data
@@ -14060,8 +14060,12 @@ c     3 charge exchange; 4-6 the same as power> npec
           if(bad_args(stack_req)) return
           call gui_send_wfield
           iwwrk=iwwrk-1
-        case('guitraj')  ! draw the next traj as an overlay of the GUI
-          b2py_traj=b2py_active
+        case('guifgeom') ! send the faces of the grid to the GUI
+          call gui_send_fgeom
+        case('guiface')  ! send the face array named on the string stack
+          stack_req=(/0,0,1,0,0,0,0/)
+          if(bad_args(stack_req)) return
+          call gui_send_face(spop(sstack,isstack))
         case('guiclv')   ! send the custom contour levels to the GUI
           call gui_send_levels(1)
         case('guieclv')  ! send the custom Eirene levels to the GUI
