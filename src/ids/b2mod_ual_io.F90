@@ -10692,13 +10692,6 @@ contains
         call find_file(filename,exists)
         if (exists) then
           open(99,file=filename)
-          !> b2ag.dat of an unstructured grid starts with *format
-          read (99,'(a8)',err=2) id
-          if (streql(id,'*format')) then
-            read (99,*,err=2) id
-          else
-            rewind 99
-          end if
           call b2agx0 (99, idum(0), idum(1), idum(2))
           read (99,'(a8)',err=2) id
           read (99,*,err=2) parg
