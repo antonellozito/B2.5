@@ -58,7 +58,7 @@ c======================================================================
       real (kind=R8), intent(in) :: rza(mpg%nCv,0:ns-1)
       integer, parameter :: lu = 97, msurf = 4096
       integer nstd, nadd, ib, iFc, is, k, itg, iz, nown, nray, nnone,
-     .  col, smodel, rmodel, ios, ntri, it, idum(14)
+     .  col, smodel, rmodel, ios, ntri, it, idum(14), isf
       integer std_iliin(msurf), add_iliin(msurf), std_z(msurf),
      .  add_z(msurf)
       real (kind=R8) :: std_a(msurf), add_a(msurf), std_t(msurf),
@@ -97,8 +97,17 @@ c*** Non-default standard surface of each B2.5 face (fort.35)
           if (ios.ne.0) exit
           do k = 1, 3
             iFc = abs(idum(11+k))
-            if (iFc.gt.0 .and. iFc.le.mpg%nFc .and. idum(3*k+1).lt.0)
-     .        fsurf(iFc) = -idum(3*k+1)
+            isf = -idum(3*k+1)
+            if (iFc.lt.1 .or. iFc.gt.mpg%nFc .or. isf.lt.1) cycle
+c*** a face with sides on a wall surface and on a transparent one (an
+c*** open tile-gap mouth on a wall face) keeps the wall surface
+            if (fsurf(iFc).ge.1 .and. fsurf(iFc).le.nstd) then
+              if (std_iliin(fsurf(iFc)).gt.0) then
+                if (isf.gt.nstd) cycle
+                if (std_iliin(isf).le.0) cycle
+              end if
+            end if
+            fsurf(iFc) = isf
           end do
         end do
         close(lu)
