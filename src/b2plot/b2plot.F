@@ -14066,6 +14066,8 @@ c     3 charge exchange; 4-6 the same as power> npec
           stack_req=(/0,0,1,0,0,0,0/)
           if(bad_args(stack_req)) return
           call gui_send_face(spop(sstack,isstack))
+        case('guitface') ! send the target faces as b2time lists them
+          call gui_send_tfaces
         case('guiclv')   ! send the custom contour levels to the GUI
           call gui_send_levels(1)
         case('guieclv')  ! send the custom Eirene levels to the GUI

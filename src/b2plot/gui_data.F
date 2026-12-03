@@ -1,6 +1,6 @@
 c GUI data commands guigeom, guifield, guiefld, guivect, guievect,
-c guifgeom and guiface: raw grid, overlays, fields and face arrays for
-c solpsviewer (inactive without)
+c guifgeom, guiface and guitface: raw grid, overlays, fields, face
+c arrays and target faces for solpsviewer (inactive without)
 
 c Grid, X-points, overlays and EIRENE mesh (GEOMETRY, OVERLAY, TRIMESH)
       subroutine gui_send_geometry
@@ -731,23 +731,31 @@ c of each face, its area, its projected area factors (fcQalf) and label
 
 c A face array of the plasma state (FACEFIELD), both components on every
 c face as B2.5 keeps it (through the face, not per area); nothing for a
-c name it does not know
+c name it does not know. fni is the particle flux of all species and
+c ft3d the total energy flux, both as b2time sums them on the targets
+c (fo3d*, ft3d*) but without the orientation of the target faces:
+c ft3d is fht-fhj+fhi of the external species and, for each external
+c species, its fa times its potential, kinetic and thermal energy (pt,
+c ua, ta of the cells taken to the face as there)
       subroutine gui_send_face(name)
       use b2mod_types
       use b2us_data
+      use b2mod_constants
       use b2mod_b2plot
       use b2mod_b2plot_py
       implicit none
       character*(*), intent(in) :: name
-      real (kind=R8), allocatable :: f(:,:,:)
+      real (kind=R8), allocatable :: f(:,:,:), ptf(:,:), taf(:,:),
+     . uaf(:,:)
       real (kind=R4), allocatable :: buf(:)
-      integer :: is, k, nz
+      integer :: is, k, nz, nse
+      external intface1
 
       if (.not.b2py_active) return
       select case (trim(name))
       case ('fna','fmo','fna_32','fna_52','fhm','fhp')
         nz = state%ns
-      case ('fne','fhe','fhi','fht','fch','fhj','fhn')
+      case ('fne','fhe','fhi','fht','fch','fhj','fhn','fni','ft3d')
         nz = 1
       case default
         call b2py_message(2,'guiface: no face array '//trim(name))
@@ -781,6 +789,31 @@ c name it does not know
         f(:,:,0) = state%dv%fhj
       case ('fhn')
         f(:,:,0) = state%dv%fhn
+      case ('fni')
+        f(:,:,0) = sum(state%dv%fna,dim=3)
+      case ('ft3d')
+        f(:,:,0) = state%dv%fht-state%dv%fhj
+        if (allocated(state_ext%fhi)) f(:,:,0) = f(:,:,0)+state_ext%fhi
+        nse = 0
+        if (allocated(state_ext%fa)) nse = state_ext%ns
+        if (nse.gt.0) then
+          allocate(ptf(mpg%nFc,0:nse-1), taf(mpg%nFc,0:nse-1),
+     .     uaf(mpg%nFc,0:nse-1))
+          call intface1(mpg%nCv,mpg%nFc,nse-1,mpg%fcCv,geo%fcVol,
+     .     state_ext%pt,ptf)
+          call intface1(mpg%nCv,mpg%nFc,nse-1,mpg%fcCv,geo%fcVol,
+     .     state_ext%ta,taf)
+          call intface1(mpg%nCv,mpg%nFc,nse-1,mpg%fcCv,geo%fcVol,
+     .     state_ext%ua,uaf)
+          do is = 0, nse-1
+            do k = 0, 1
+              f(:,k,0) = f(:,k,0)+(ptf(:,is)*ev+
+     .         (0.5_R8*state_ext%am(is)*mp*uaf(:,is)**2+taf(:,is))*
+     .         (1.0_R8-switch%BoRiS))*state_ext%fa(:,k,is)
+            end do
+          end do
+          deallocate(ptf, taf, uaf)
+        end if
       end select
       call b2py_begin(82)
       call b2py_put_str(trim(name))
@@ -804,6 +837,119 @@ c name it does not know
       deallocate(f, buf)
       return
       end subroutine gui_send_face
+
+c The target faces as b2time lists them (TARGETFACES): for each target
+c of the grid map, its name in b2time (l, tl, tr, r; blank for one
+c b2time does not write) and, along it, the faces (fclist), their
+c orientation (divFcOr), the cell taken for the cell values (cvlist, by
+c b2mwti_target_offset), the inner cell (cnlist, 0 for none), the
+c distance from the strike point along the target (ds), the face area
+c (dsT) and its projection across the field (dsP)
+      subroutine gui_send_tfaces
+      use b2mod_types
+      use b2us_data
+      use b2mod_b2plot_py
+      implicit none
+      character*2, allocatable :: tname(:)
+      integer, allocatable :: tlist(:), nlist(:), fc(:), orient(:),
+     . cv(:), cn(:)
+      real (kind=R8), allocatable :: ds(:)
+      real (kind=R4), allocatable :: buf(:), dst(:), dsp(:)
+      real (kind=R8) :: sl
+      integer :: ntgt, n, ntot, i, j, k, l, iFc, iCv1, iCv2, isep,
+     . offset
+      external ipgeti
+
+      if (.not.b2py_active) return
+      ntgt = 0
+      if (allocated(mpg%divFcP).and.allocated(mpg%divFc))
+     . ntgt = size(mpg%divFcP,1)
+      offset = 1
+      call ipgeti('b2mwti_target_offset',offset)
+      n = 0
+      ntot = 0
+      do i = 1, ntgt
+        if (mpg%divFcP(i,2).le.0) cycle
+        n = n+1
+        ntot = ntot+mpg%divFcP(i,2)
+      end do
+      allocate(tname(n), tlist(n), nlist(n), fc(ntot), orient(ntot),
+     . cv(ntot), cn(ntot), ds(ntot), buf(ntot), dst(ntot), dsp(ntot))
+      k = 0
+      l = 0
+      do i = 1, ntgt
+        if (mpg%divFcP(i,2).le.0) cycle
+        k = k+1
+        tlist(k) = i
+        nlist(k) = mpg%divFcP(i,2)
+        tname(k) = ' '
+        if (i.eq.1) then
+          tname(k) = 'l'
+        else if (i.eq.ntgt) then
+          tname(k) = 'r'
+        else if (i.eq.3) then
+          tname(k) = 'tr'
+        else if (i.eq.2.and.ntgt.ge.4) then
+          tname(k) = 'tl'
+        end if
+        sl = 0.0_R8
+        do j = 1, nlist(k)
+          iFc = mpg%divFc(mpg%divFcP(i,1)+j-1)
+          fc(l+j) = iFc
+          orient(l+j) = nint(mpg%divFcOr(mpg%divFcP(i,1)+j-1))
+          iCv1 = mpg%fcCv(iFc,1)
+          iCv2 = mpg%fcCv(iFc,2)
+          if ((iCv1.le.mpg%nCi.and.offset.eq.1).or.
+     .        (iCv1.gt.mpg%nCi.and.offset.eq.0)) then
+            cv(l+j) = iCv1
+          else
+            cv(l+j) = iCv2
+          end if
+          cn(l+j) = 0
+          if (iCv1.le.mpg%nCi) cn(l+j) = iCv1
+          if (iCv2.le.mpg%nCi) cn(l+j) = iCv2
+          if (j.eq.1) then
+            sl = 0.5_R8*geo%fcHt(iFc)
+          else
+            sl = sl+0.5_R8*(geo%fcHt(fc(l+j-1))+geo%fcHt(iFc))
+          end if
+          ds(l+j) = sl
+          dst(l+j) = real(geo%fcS(iFc),R4)
+          dsp(l+j) = real(geo%fcS(iFc)*abs(geo%fcQalf(iFc,0)),R4)
+        end do
+c ds from the strike point: the middle of the faces isep and isep+1
+        isep = 0
+        if (allocated(mpg%ifdiv)) then
+          if (size(mpg%ifdiv).ge.i) isep = mpg%ifdiv(i)-1
+        end if
+        if (isep.ge.1.and.isep.lt.nlist(k)) then
+          sl = 0.5_R8*(ds(l+isep)+ds(l+isep+1))
+          ds(l+1:l+nlist(k)) = ds(l+1:l+nlist(k))-sl
+        end if
+        l = l+nlist(k)
+      end do
+      call b2py_begin(83)
+      call b2py_put_i4(n)
+      call b2py_put_i4v(n,tlist)
+      do k = 1, n
+        call b2py_put_str(trim(tname(k)))
+      end do
+      call b2py_put_i4v(n,nlist)
+      call b2py_put_i4(ntot)
+      call b2py_put_i4v(ntot,fc)
+      call b2py_put_i4v(ntot,orient)
+      call b2py_put_i4v(ntot,cv)
+      call b2py_put_i4v(ntot,cn)
+      buf = real(ds,R4)
+      call b2py_put_r4v(ntot,buf)
+      call b2py_put_r4v(ntot,dst)
+      call b2py_put_r4v(ntot,dsp)
+      call b2py_end
+      call b2py_flush
+      deallocate(tname, tlist, nlist, fc, orient, cv, cn, ds, buf, dst,
+     . dsp)
+      return
+      end subroutine gui_send_tfaces
 
 c Chord sets of the run (*.chords, read as for b2chords.nc) as OVERLAY
 c role 6, one per set named by its label, each chord sampled in (R, Z)
