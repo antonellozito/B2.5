@@ -924,7 +924,8 @@ c
      & switch, geo, mpg, state%pl, state%dv, state%rt,
      & state%rtw, state%srw)
       if (switch%Zhdanov_closure.eq.1) call zhdanov_coefficients
-      call b2sihs_ (mpg%nCv, mpg%nFc, mpg%nVx, state%ns,
+      if (b2fplasma_version.lt.'03.002.001')
+     & call b2sihs_ (mpg%nCv, mpg%nFc, mpg%nVx, state%ns,
      & switch, geo, mpg, ismain,
      & state%dv%fac_ExB, state%dv%lnlam, state%pl%na, state%pl%ua,
      & state%dv%ue, state%pl%te, state%pl%ti, state%pl%tn,
