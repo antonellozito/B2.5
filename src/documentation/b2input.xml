@@ -645,7 +645,7 @@
 				<default>0</default>
 				<type>integer</type>
 				<description>
-					If b2us_prep_set_beta_0.eq.1, the beta angle will be assigned to zero for faces between boundary cells belonging to same shaved flux tube. It is recommended to use this switch if b2txcx_increase_transp_coefs.gt.1 during the run.
+					If b2us_prep_set_beta_0.eq.1, the beta angle will be assigned to zero for faces between boundary cells belonging to same shaved flux tube. It is recommended to use this switch if b2txcx_increase_transp_coefs.gt.1 during the run. It is applied by b2us to grids converted from structured ones and by b2ag to grids read in unstructured form; there, on a face where the cell connector would then point against the face normal, the connector is put along the other field direction (beta = pi), and on the boundary faces the vertex part of the poloidal differences is removed (sin beta = 0, the rest unchanged).
 				</description>
 			</switch>
 			<switch>

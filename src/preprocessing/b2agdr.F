@@ -80,11 +80,12 @@
       character lblgm*120
       character b2fgmtry_write_version*10
       integer istyle
+      integer set_beta
 *   ..initialisation
       data artificial_slab/0/
 *   ..procedures
       external xertst, xerrab, cfwuin, cfwuch, ipgeti, ipgetr
-      external b2xxid, b2agfs, b2agmt
+      external b2xxid, b2agfs, b2agmt, set_beta_0_unstructured
 
 *-----------------------------------------------------------------------
 *.documentation-internal
@@ -510,6 +511,12 @@
       write (*,*) 'b2agdr: new g%Qalfmin:     ', g%Qalfmin
       write (*,*) 'b2agdr: new g%Qalfmax:     ', g%Qalfmax
 
+*   ..b2us_prep_set_beta_0, as prep_geometry applies it to grids
+*     converted from structured ones
+      set_beta = 0
+      call ipgeti ('b2us_prep_set_beta_0', set_beta)
+      if (set_beta.eq.1) call set_beta_0_unstructured (g, m)
+
 *   ..write summary of geometry
       call write_b2fgmtry (nout(1), m, g)
 
@@ -734,3 +741,106 @@
 
       return
       end subroutine set_connectivity_artificial_slab
+
+*-----------------------------------------------------------------------
+*.specification
+
+      subroutine set_beta_0_unstructured (g, m)
+      use b2mod_types
+      use b2us_geo
+      use b2us_map
+      implicit none
+*   ..input/output arguments
+      type (geometry), intent (inout) :: g
+      type (mapping), intent (in) :: m
+
+*-----------------------------------------------------------------------
+*.documentation
+*
+*  1. purpose
+*
+*     SET_BETA_0_UNSTRUCTURED applies b2us_prep_set_beta_0 to a grid
+*     read in unstructured form: on the faces between two cells of a
+*     flux tube where one of the cells lies along the boundary, the
+*     angle beta between the cell connector and the magnetic field is
+*     set to zero, as prep_geometry does for grids converted from
+*     structured ones. Without it, the poloidal transport coefficients
+*     multiplied by b2txcx_increase_transp_coefs also multiply the
+*     vertex (cross) part of the poloidal differences on these faces.
+*     On a face where the field direction chosen by prep_geometry
+*     would make the cell connector point against the face normal
+*     (cos gamma not positive), the connector is put along the other
+*     field direction (beta = pi, sin beta = 0 as well).
+*     On the boundary faces, which such a grid cuts at any angle, only
+*     the vertex part of the poloidal differences is removed (sin beta
+*     set to zero, the rest unchanged): there the vertex values are
+*     those of the guard cells, and on a skewed face their difference
+*     along the wall would otherwise drive the poloidal conduction
+*     against the difference between the cell and its guard cell.
+*
+*-----------------------------------------------------------------------
+*.declarations
+
+*   ..local variables
+      integer iCv, iFc, iFt, k, nset, nflip, nwall
+      logical cvAlongBoundary(m%nCv)
+      real (kind=R8) :: bz_sign, sgn
+
+*-----------------------------------------------------------------------
+*.computation
+
+*   ..cells next to a guard cell
+      cvAlongBoundary = .false.
+      do iCv = m%nCi+1, m%nCv
+        iFc = m%cvFc(m%cvFcP(iCv,1))
+        cvAlongBoundary(minval(m%fcCv(iFc,1:2))) = .true.
+      enddo
+
+*   ..faces between the cells of a flux tube
+      nset = 0
+      nflip = 0
+      do iFt = 1, m%nFt
+        do k = m%ftFcP(iFt,1), m%ftFcP(iFt,1)+m%ftFcP(iFt,2)-1
+          iFc = m%ftFc(k)
+          if (m%fcLbl(iFc).gt.0) cycle
+          if (.not.cvAlongBoundary(m%fcCv(iFc,1)) .and.
+     &        .not.cvAlongBoundary(m%fcCv(iFc,2))) cycle
+          if (g%fcQalf(iFc,0).eq.0.0_R8) cycle
+          bz_sign = sign(1.0_R8,g%cvEb(m%fcCv(iFc,1),2))
+          if (g%fcQbet(iFc,0)*bz_sign < 0.0_R8) then
+            sgn = -1.0_R8
+          else
+            sgn = 1.0_R8
+          endif
+          if (sgn*g%fcQalf(iFc,0).lt.0.0_R8) then
+            sgn = -sgn
+            nflip = nflip + 1
+          endif
+          g%fcQbet(iFc,0) = sgn*bz_sign
+          g%fcQbet(iFc,1) = 0.0_R8
+          g%fcQgam(iFc,0) = sgn*g%fcQalf(iFc,0)
+          g%fcQgam(iFc,1) = sgn*g%fcQalf(iFc,1)*bz_sign
+          nset = nset + 1
+        enddo
+      enddo
+      write(*,'(a,i8,a,i8,a)') ' b2us_prep_set_beta_0: beta set to'//
+     &  ' zero on ', nset, ' faces,', nflip,
+     &  ' of them with the other field direction (beta = pi)'
+
+*   ..boundary faces: no vertex part in the poloidal differences
+      nwall = 0
+      do iFc = 1, m%nFc
+        if (m%fcLbl(iFc).le.0) cycle
+        if (g%fcQbet(iFc,1).eq.0.0_R8) cycle
+        g%fcQbet(iFc,1) = 0.0_R8
+        nwall = nwall + 1
+      enddo
+      write(*,'(a,i8,a)') ' b2us_prep_set_beta_0: sin beta set to'//
+     &  ' zero on ', nwall, ' boundary faces'
+
+      return
+
+*-----------------------------------------------------------------------
+*.end set_beta_0_unstructured
+
+      end subroutine set_beta_0_unstructured
