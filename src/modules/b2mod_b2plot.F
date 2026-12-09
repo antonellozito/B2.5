@@ -209,18 +209,6 @@ c the stratum of the next EIRENE wall quantity (wstrat, zero: all)
       endif
       end function clipfin
 
-      elemental real (kind=R4) function clip4 (x)
-      implicit none
-*     x in single precision, limited to +-1.0e30; NaN kept (NaN of an
-*     error: no value)
-      real (kind=R8), intent(in) :: x
-      if (x.ne.x) then
-        clip4 = real(x, R4)
-      else
-        clip4 = real(min(1.0e30_R8, max(-1.0e30_R8, x)), R4)
-      endif
-      end function clip4
-
       subroutine alloc_b2mod_b2plot(nCv,nFc,nVx,nsd,ns_ext,wklngd,
      1 natmd,nmold,niond,nlim)
       implicit none

@@ -4,8 +4,8 @@
 
       integer nlabels,nfns,nsparameters,nconstants
       integer nwlabels,nelabels,nwfns,ntrgfns
-      parameter(nlabels=526,nfns=226,nsparameters=35,nelabels=51,
-     *     nconstants=10,nefns=50,nwfns=64,nwlabels=140,ntrgfns=89)
+      parameter(nlabels=506,nfns=223,nsparameters=34,nelabels=36,
+     *     nconstants=10,nefns=48,nwfns=64,nwlabels=140,ntrgfns=89)
 
       integer, save ::
      * dimensions(nlabels), wdimensions(nwlabels), edimensions(nelabels)
@@ -135,24 +135,11 @@
      3  'smomppl'  , 'sheeael'  , 'sheemel'  , 'sheeiel'  , 'sheepel'  ,
      4  'shieapl'  , 'shiempl'  , 'shieipl'  , 'shieppl'  , 'shei'     /
       data labels(500:501) /
-     1  'wedia.x'  , 'wedia.y'  /
-      data labels(502:503) /
      1  'fntx'     , 'fnty'     /
-      data labels(504:507) /
+      data labels(502:505) /
      1  'fchxdia'  , 'fchydia'  , 'fchxanml' , 'fchyanml' /
-      data labels(508:509) /
-     1  'b2iz'     , 'b2rc'     /
-      data labels(510:510) /
+      data labels(506:506) /
      1  'recrad'   /
-      data labels(511:515) /
-     1  'kpe'      , 'kpi'      , 'sigpar'   , 'alfpar'   , 'vispar'   /
-      data labels(516:519) /
-     1  'taue'     , 'taui'     , 'taueq'    , 'nustarc'  /
-      data labels(520:521) /
-     1  'deltabc'  , 'deltparc' /
-      data labels(522:525) /
-     1  'wpi'      , 'ldebye'   , 'betae'    , 'beta'     /
-      data labels(526:526) / 'ebrm' /
       data descriptions(1:10) /
      1    'Pitch',
      2    'b_{x} (T) (poloidal)',
@@ -703,42 +690,15 @@
      9    'Eirene ion energy source, recombination (W)',
      *    'Electron-ion equipartition power (W)'/
       data descriptions(500:501) /
-     1    'pol comp of the total el diamag vel [wedia.x] (m.s^{-1})',
-     2    'rad comp of the total el diamag vel [wedia.y] (m.s^{-1})'/
-      data descriptions(502:503) /
      1    'Poloidal pressure work energy flux (W)',
      2    'Radial pressure work energy flux (W)'/
-      data descriptions(504:507) /
+      data descriptions(502:505) /
      1    'Poloidal diamagnetic current (A)',
      2    'Radial diamagnetic current (A)',
      3    'Poloidal anomalous current (A)',
      4    'Radial anomalous current (A)'/
-      data descriptions(508:509) /
-     1    'Ionisation energy (W)',
-     2    'Recombination energy (W)'/
-      data descriptions(510:510) /
+      data descriptions(506:506) /
      1    'Power loss due to recombination radiation (W)'/
-      data descriptions(511:515) /
-     1    'Parallel electron heat diffusivity (m^{2}.s^{-1})',
-     2    'Parallel ion heat diffusivity (m^{2}.s^{-1})',
-     3    'Parallel electrical conductivity (mho.m^{-1})',
-     4    'Parallel thermo-electric coefficient (A.m^{-1}.eV^{-1})',
-     5    'Parallel viscosity (m^{2}.s^{-1})'/
-      data descriptions(516:519) /
-     1    'Electron collision time (electron-ion) (s)',
-     2    'Ion collision time (ion-ion) (s)',
-     3    'Electron-ion temperature equilibration time (s)',
-     4    'Normalized collisionality from the collision times'/
-      data descriptions(520:521) /
-     1    'Collision to gyro-frequency ratio from the collision times',
-     2    'Radial to parallel dynamics ratio from the collision times'/
-      data descriptions(522:525) /
-     1    '\Gx\R_{pi} (rad/s)',
-     2    'Debye length (m)',
-     3    'Electron plasma beta',
-     4    'Plasma beta'/
-      data descriptions(526:526) /
-     1    'Bremsstrahlung per ion as Eirene computes it (W)'/
       data dimensions(1:50) /
      1    1,      1,      1,      1,      1,
      2    2,      2,      2,      2,      2,
@@ -854,23 +814,10 @@
      4    1,      1,      1,      1,      1/
       data dimensions(500:501) /
      1    1,      1/
-      data dimensions(502:503) /
-     1    1,      1/
-      data dimensions(504:507) /
+      data dimensions(502:505) /
      1    1,      1,      1,      1/
-      data dimensions(508:509) /
-     1    2,      2/
-      data dimensions(510:510) /
+      data dimensions(506:506) /
      1    2/
-      data dimensions(511:515) /
-     1    1,      1,      1,      1,      2/
-      data dimensions(516:519) /
-     1    1,      2,      1,      2/
-      data dimensions(520:521) /
-     1    2,      2/
-      data dimensions(522:525) /
-     1    2,      1,      1,      1/
-      data dimensions(526:526) / 2 /
       data fns(1:50) /
      1 'sumx', 'sumy', 'f.x' , 'f.y' , 'intx',
      2 'inty', 'f.lx', 'f.ly', 'cont', 'surf',
@@ -915,13 +862,12 @@
      8 'sprt' , 'list' , 'acol' , 'dcol'   , 'wcol'  ,
      9 'tcol' , 'lfsz' , 'zwid' , 'psxperp', 'expl'  ,
      * 'exps' , 'mdims', 'itoe' , 'rtoe'   , 'stoe'  /
-      data fns(201:226) /
+      data fns(201:223) /
      1 'trigmesh', 'earox', 'earoy', 'earow', 'nice' ,
      2 'glsz' , 'mpsi' , 'fpsi' , 'rpsi'   , 'etal'  ,
      3 'fcol' , 'bold' , 'rmaj' , 'f.imp'  , 'f.omp' ,
      4 'f.t'  , 'sumft', 't_xy' , 'icse'   , 'fteq'  ,
-     5 'sync' , 'help' , 'dflt' , 'samju', 'npec',
-     6 'chmf' /
+     5 'sync' , 'help' , 'dflt' /
       data wlabels(1:97) /
      1 'wallarea', 'ei'      , 'wallflux', 'wallhflx', 'r1'      ,
      2 'r2'      , 'z1'      , 'z2'      , 'walltemp', 'plathick',
@@ -1157,7 +1103,7 @@
      7 'emge' , 'elog' , 'eln'  , 'esqrt', 'eexp' ,
      8 'ezrng', 'echs' , 'etos' , 'epos' , 'evac' ,
      9 'echor', 'echbx', 'echvl', 'echmp', 'ecam' ,
-     * 'eoutp', 'eprt' , 'eavg', 'eamju', 'echmf'/
+     * 'eoutp', 'eprt' , 'eavg'/
       data wfns /
      1 'wall' , 'wall_ank', 'logw' , 'linw' , 'logxw',
      2 'linxw', 'plwl'    , 'sumw' , 'intw' , 'intw*',
@@ -1199,10 +1145,7 @@
      5 'vxa'     , 'vxm'     , 'vxi'     , 'vya'     , 'vym'     ,
      6 'vyi'     , 'vza'     , 'vzm'     , 'vzi'     , 'massa'   ,
      7 'massm'   , 'massi'   , 'pux'     , 'puy'     , 'pvx'     ,
-     8 'pvy'     , 'tempa'   , 'tempm'   , 'tempi'   , 'presa'   ,
-     9 'presm'   , 'presi'   , 'fxdena'  , 'fxdenm'  , 'fxdeni'  ,
-     * 'fydena'  , 'fydenm'  , 'fydeni'  , 'fzdena'  , 'fzdenm'  ,
-     1 'fzdeni'  /
+     8 'pvy'     /
       data edimensions /
      1     2, 2, 2, 2, 2,
      2     2, 2, 2, 2, 2,
@@ -1211,10 +1154,7 @@
      5     2, 2, 2, 2, 2,
      6     2, 2, 2, 2, 2,
      7     2, 2, 1, 1, 1,
-     8     1, 2, 2, 2, 2,
-     9     2, 2, 2, 2, 2,
-     *     2, 2, 2, 2, 2,
-     1     2/
+     8     1/
       data edescriptions(1:10) /
      1 'Atoms particle density (m^{-3})',
      2 'Molecules particle density (m^{-3})',
@@ -1255,22 +1195,6 @@
      4 'PUY',
      5 'PVX',
      6 'PVY'/
-      data edescriptions(37:51) /
-     1 'Atoms temperature (eV)',
-     2 'Molecules temperature (eV)',
-     3 'Test ions temperature (eV)',
-     4 'Atoms pressure (Pa)',
-     5 'Molecules pressure (Pa)',
-     6 'Test ions pressure (Pa)',
-     7 'Atoms Cartesian X-particle flux density (m^{-2}.s^{-1})',
-     8 'Molecules Cartesian X-particle flux density (m^{-2}.s^{-1})',
-     9 'Test ions Cartesian X-particle flux density (m^{-2}.s^{-1})',
-     * 'Atoms Cartesian Y-particle flux density (m^{-2}.s^{-1})',
-     1 'Molecules Cartesian Y-particle flux density (m^{-2}.s^{-1})',
-     2 'Test ions Cartesian Y-particle flux density (m^{-2}.s^{-1})',
-     3 'Atoms Cartesian Z-particle flux density (m^{-2}.s^{-1})',
-     4 'Molecules Cartesian Z-particle flux density (m^{-2}.s^{-1})',
-     5 'Test ions Cartesian Z-particle flux density (m^{-2}.s^{-1})'/
       data sparameters /
      1 'extl'    , 'cltb' , 'chor', 'chpl'    , 'cmd' ,
      2 'cmdcdf'  , 'chbx' , 'chvl', 'flux'    , 'chmp',
@@ -1278,7 +1202,7 @@
      4 'uedgegrd', 'expf' , 'outp', 'pdev'    , 'mprt',
      5 'mtab'    , 'amju' , 'adas', 'wallblbl', 'trgblbl',
      6 'glbl'    , 'wlbl' , 'tlbl', 'wslbl'   , 'tranprof',
-     7 'elbl'    , 'eslbl', 'xlab', 'ylab', 'csaw'/
+     7 'elbl'    , 'eslbl', 'xlab', 'ylab'/
       data constant_name /
      1 'me'    ,'mp' , 'ev'  , 'qe'   , 'mu0',
      2 'eps0'  ,'pi' , 'c'   , 'avogr', 'kbolt'/
