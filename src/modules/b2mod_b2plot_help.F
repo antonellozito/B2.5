@@ -5,7 +5,7 @@
       integer nlabels,nfns,nsparameters,nconstants
       integer nwlabels,nelabels,nwfns,ntrgfns
       parameter(nlabels=526,nfns=226,nsparameters=35,nelabels=51,
-     *     nconstants=10,nefns=50,nwfns=64,nwlabels=186,ntrgfns=89)
+     *     nconstants=10,nefns=50,nwfns=64,nwlabels=140,ntrgfns=89)
 
       integer, save ::
      * dimensions(nlabels), wdimensions(nwlabels), edimensions(nelabels)
@@ -967,8 +967,8 @@
       data wdescriptions(1:10) /
      1 'Wall area (m^{2})',
      2 'Incident energy (eV)',
-     3 'Wall particle flux (m^{-2}.s^{-1})',
-     4 'Wall total energy flux (W.m^{-2})',
+     3 'Wall particle flux (s^{-1})',
+     4 'Wall heat flux (W/m^{2})',
      5 'Wall start R position (m)',
      6 'Wall end R position (m)',
      7 'Wall start Z position (m)',
@@ -1070,34 +1070,17 @@
      5 'Coating Kappa_perp A5 polynomial factor (W/m/K^{5})',
      6 'iwne',
      7 'iswne'/
-      data wlabels(98:110) /
-     1 'wallfne' , 'wallfmo' , 'wallfhe' , 'wallfhi' , 'wallfhn' ,
-     2 'wallfhj' , 'wallfhp' , 'wallfhm' , 'wallfnt' , 'wallfkt' ,
-     3 'wallfch' , 'wallrad' , 'impdepth' /
-      data wdescriptions(98:110) /
-     1 'Wall electron flux (m^{-2}.s^{-1})',
-     2 'Wall flux of parallel momentum (N.m^{-2})',
-     3 'Wall electron energy flux (W.m^{-2})',
-     4 'Wall ion energy flux (W.m^{-2})',
-     5 'Wall fluid neutral energy flux (W.m^{-2})',
-     6 'Wall electrostatic energy flux (W.m^{-2})',
-     7 'Wall potential energy flux (W.m^{-2})',
-     8 'Wall parallel kinetic energy flux (W.m^{-2})',
-     9 'Wall pressure work energy flux (W.m^{-2})',
-     * 'Wall E\mU\dB turbulent energy flux (W.m^{-2})',
-     1 'Wall current density (A.m^{-2})',
-     2 'Wall radiation load (W.m^{-2})',
-     3 'Mean implantation depth (m)'/
-      data wdimensions(98:110) /
-     1 1,       2,      1,      1,      1,
-     2 1,       2,      2,      1,      1,
-     3 1,       1,      2/
-      data wlabels(111:126) /
+      data wlabels(98:99) / 'wallrad' , 'impdepth' /
+      data wdescriptions(98:99) /
+     1 'Wall radiation load (W.m^{-2})',
+     2 'Mean implantation depth (m)'/
+      data wdimensions(98:99) / 1, 2 /
+      data wlabels(100:115) /
      1 'wldna'   , 'wldnm'   , 'wldra'   , 'wldrm'   , 'ewlda'   ,
      2 'ewldm'   , 'ewldea'  , 'ewldem'  , 'ewldt'   , 'wldpa'   ,
      3 'wldpm'   , 'ewldrp'  , 'wldspta' , 'wldsptm' , 'wlpump'  ,
      4 'walldep' /
-      data wdescriptions(111:126) /
+      data wdescriptions(100:115) /
      1 'Incident atom flux (m^{-2}.s^{-1})',
      2 'Incident molecule flux (m^{-2}.s^{-1})',
      3 'Backscattered atom flux (m^{-2}.s^{-1})',
@@ -1114,89 +1097,37 @@
      4 'Sputtered molecules (m^{-2}.s^{-1})',
      5 'Pumped flux (m^{-2}.s^{-1})',
      6 'Net deposited energy flux (W.m^{-2})'/
-      data wdimensions(111:126) /
+      data wdimensions(100:115) /
      1 2,       2,      2,      2,      2,
      2 2,       2,      2,      1,      2,
      3 2,       1,      2,      2,      2,
      4 1/
-      data wlabels(127:161) /
-     1 'wnapll'  , 'wnananm' , 'wnapanm' , 'wnapnch' , 'wnaecrb' ,
-     2 'wnadia'  , 'wnach'   , 'wmoflua' , 'wmocvsa' , 'wmohybr' ,
-     3 'wheconv' , 'whecond' , 'whethj'  , 'whedia'  , 'whestr' ,
-     4 'whiconv' , 'whicond' , 'whidia'  , 'whistr'  , 'whiinrt' ,
-     5 'whivspa' , 'whivspe' , 'whivisq' , 'whianml' , 'whivskt' ,
-     6 'whivzh'  , 'wchp'    , 'wchdia'  , 'wchanml' , 'wchinrt' ,
-     7 'wchvspa' , 'wchvspe' , 'wchvisq' , 'wchvskt' , 'wchn' /
-      data wdescriptions(127:161) /
-     1 'Wall parallel particle flux (m^{-2}.s^{-1})',
-     2 'Wall density diffusion particle flux (m^{-2}.s^{-1})',
-     3 'Wall pressure diffusion particle flux (m^{-2}.s^{-1})',
-     4 'Wall pinch particle flux (m^{-2}.s^{-1})',
-     5 'Wall ExB drift particle flux (m^{-2}.s^{-1})',
-     6 'Wall grad-B drift particle flux (m^{-2}.s^{-1})',
-     7 'Wall particle flux carried by currents (m^{-2}.s^{-1})',
-     8 'Wall convected momentum flux (N.m^{-2})',
-     9 'Wall viscous momentum flux (N.m^{-2})',
-     * 'Wall hybrid correction of momentum flux (N.m^{-2})',
-     1 'Wall convective electron heat flux (W.m^{-2})',
-     2 'Wall conductive electron heat flux (W.m^{-2})',
-     3 'Wall thermoelectric electron heat flux (W.m^{-2})',
-     4 'Wall diamagnetic electron heat flux (W.m^{-2})',
-     5 'Wall anomalous convective el. heat flux (W.m^{-2})',
-     6 'Wall convective ion heat flux (W.m^{-2})',
-     7 'Wall conductive ion heat flux (W.m^{-2})',
-     8 'Wall diamagnetic ion heat flux (W.m^{-2})',
-     9 'Wall anomalous convective ion heat flux (W.m^{-2})',
-     * 'Wall ion heat flux by inertia current (W.m^{-2})',
-     1 'Wall ion heat flux by par. visc. current (W.m^{-2})',
-     2 'Wall ion heat flux by perp. visc. current (W.m^{-2})',
-     3 'Wall ion heat flux by q visc. current (W.m^{-2})',
-     4 'Wall ion heat flux by anomalous current (W.m^{-2})',
-     5 'Wall ion heat flux by kt-model current (W.m^{-2})',
-     6 'Wall Zhdanov viscous ion heat flux (W.m^{-2})',
-     7 'Wall parallel current, poloidal part (A.m^{-2})',
-     8 'Wall diamagnetic current (A.m^{-2})',
-     9 'Wall anomalous current (A.m^{-2})',
-     * 'Wall inertia and gyroviscosity current (A.m^{-2})',
-     1 'Wall parallel viscosity current (A.m^{-2})',
-     2 'Wall perpendicular viscosity current (A.m^{-2})',
-     3 'Wall heat flux viscosity current (A.m^{-2})',
-     4 'Wall kt-model Reynolds stress current (A.m^{-2})',
-     5 'Wall current of the neutrals (A.m^{-2})'/
-      data wdimensions(127:161) /
-     1 2,       2,       2,       2,       2,
-     2 2,       2,       2,       2,       2,
-     3 1,       1,       1,       1,       1,
-     4 1,       1,       1,       1,       1,
-     5 1,       1,       1,       1,       1,
-     6 1,       1,       1,       1,       1,
-     7 1,       1,       1,       1,       1/
-      data wlabels(162:162) / 'wstrat' /
-      data wdescriptions(162:162) /
+      data wlabels(116:116) / 'wstrat' /
+      data wdescriptions(116:116) /
      1 'The next EIRENE wall quantity of one stratum only'/
-      data wdimensions(162:162) / 1 /
-      data wlabels(163:164) / 'ewldk', 'ewldp' /
-      data wdescriptions(163:164) /
+      data wdimensions(116:116) / 1 /
+      data wlabels(117:118) / 'ewldk', 'ewldp' /
+      data wdescriptions(117:118) /
      1 'Net kinetic energy load of the neutrals (W.m^{-2})',
      2 'Potential energy of molecules formed at the wall (W.m^{-2})'/
-      data wdimensions(163:164) / 1, 1 /
-      data wlabels(165:165) / 'ewsurf' /
-      data wdescriptions(165:165) /
+      data wdimensions(117:118) / 1, 1 /
+      data wlabels(119:119) / 'ewsurf' /
+      data wdescriptions(119:119) /
      1 'Eirene surface of the element'/
-      data wdimensions(165:165) / 1 /
-      data wlabels(166:169) / 'wradel', 'wradsrc', 'wradreg', 'wrad3d' /
-      data wdescriptions(166:169) /
+      data wdimensions(119:119) / 1 /
+      data wlabels(120:123) / 'wradel', 'wradsrc', 'wradreg', 'wrad3d' /
+      data wdescriptions(120:123) /
      1 'Wall radiation load by element (W.m^{-2})',
      2 'Wall radiation load by source (W.m^{-2})',
      3 'Wall radiation load by emitting region (W.m^{-2})',
      4 'Wall load of the radiation density on the stack (W.m^{-2})'/
-      data wdimensions(166:169) / 2, 2, 2, 2 /
-      data wlabels(170:186) /
+      data wdimensions(120:123) / 2, 2, 2, 2 /
+      data wlabels(124:140) /
      1 'wthload', 'wthlpl', 'wthlrad', 'wthlneu', 'wthclass',
      2 'wthsurf', 'wthmean', 'wthir', 'wthirmn',
      3 'wthdir', 'wthupk', 'wthsect', 'wthtor', 'wthirtor',
      4 'wthhist', 'wthparts', 'wthemis' /
-      data wdescriptions(170:186) /
+      data wdescriptions(124:140) /
      1 'Heat load of the wall elements (W.m^{-2})',
      2 'Plasma heat load (W.m^{-2})',
      3 'Radiation heat load (W.m^{-2})',
@@ -1214,7 +1145,7 @@
      5 'Hottest surface temperature in time (K)',
      6 'Heat loads of the tile parts (W.m^{-2})',
      7 'Emissivity of the surface'/
-      data wdimensions(170:186) /
+      data wdimensions(124:140) /
      1 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1 /
       data efns /
      1 'edims', 'sumt' , 'esurf', 'eabs' , 'esumz',
