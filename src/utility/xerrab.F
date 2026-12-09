@@ -78,6 +78,9 @@
       endif
 !$omp end critical (xerrab_hook)
       call b25_mpi_stop
-      stop 'xerrab--error'
+      write (*,'(1x,a)') 'xerrab--error'
+! Non-zero exit status so that the shell and make detect the failure
+! (a character stop code exits with status 0 on most compilers).
+      stop 1
 *     ------------------------------------------------------------------
       end subroutine xerrab

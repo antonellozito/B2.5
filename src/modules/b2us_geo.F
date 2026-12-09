@@ -456,7 +456,7 @@
       type (switches), intent (in) :: switch
       type (mapping), intent (inout) :: mpg
       type (geometry), intent (inout) :: gm
-      integer :: i, j, k, l, nCv, nFc, nVx, nFx,
+      integer :: i, j, k, l, kmax, nCv, nFc, nVx, nFx,
      &           iCv, iFc, iVx, inCv, iXpt, iFc1, iFc2, iVx1, iVx2, iFt,
      &           inv_dist(mpg%nVx)
       integer :: count_up, count_down, count_eq, ndivStrVx,
@@ -1031,8 +1031,8 @@
         do i = mpg%vxFcP(mpg%tgVx(1),1),
      &         mpg%vxFcP(mpg%tgVx(1),1)+mpg%vxFcP(mpg%tgVx(1),2)-1
           iFc = mpg%vxFc(i)
-          if ( mpg%cvReg(mpg%fcCv(iFc,1)).eq.1 .and.
-     &         mpg%cvReg(mpg%fcCv(iFc,2)).eq.1) then
+          if ( mpg%cvOnClosedSurface(mpg%fcCv(iFc,1)) .and.
+     &         mpg%cvOnClosedSurface(mpg%fcCv(iFc,2)) ) then
             if ( mpg%fcVx(iFc,1).eq.mpg%tgVx(1)) then
               iVx = mpg%fcVx(iFc,2)
             else
@@ -1056,9 +1056,9 @@
         do i = mpg%vxFcP(mpg%Xpt(1),1),
      &         mpg%vxFcP(mpg%Xpt(1),1)+mpg%vxFcP(mpg%Xpt(1),2)-1
           iFc = mpg%vxFc(i)
-          if ( mpg%cvReg(mpg%fcCv(iFc,1)).eq.1 .and.
-     &         mpg%cvReg(mpg%fcCv(iFc,2)).eq.1) then
-            if ( mpg%fcVx(iFc,1).eq.mpg%Xpt(1)) then
+          if ( mpg%cvOnClosedSurface(mpg%fcCv(iFc,1)) .and.
+     &         mpg%cvOnClosedSurface(mpg%fcCv(iFc,2)) ) then
+            if ( mpg%fcVx(iFc,1).eq.mpg%Xpt(1) ) then
               iVx = mpg%fcVx(iFc,2)
             else
               iVx = mpg%fcVx(iFc,1)
@@ -1092,7 +1092,7 @@
      &                                    mpg%vxCvP(mpg%Xpt(iXpt),2) - 1
         if (match_found) cycle
         iCv = mpg%vxCv(i)
-        if (mpg%cvReg(iCv).eq.1) then
+        if (mpg%cvOnClosedSurface(iCv)) then
           do j = mpg%cvVxP(iCv,1),
      &           mpg%cvVxP(iCv,1) + mpg%cvVxP(iCv,2) - 1
             if (match_found) cycle
@@ -1301,6 +1301,7 @@
        mpg%ifdiv = 0
        mpg%ivdiv = 0
        do i = 1, maxval(mpg%strDiv)
+        if (mpg%divFcP(i,2).eq.0) cycle
         match_found = .false.
         k = 1
         do while (.not.match_found)
@@ -1370,7 +1371,12 @@
         do j = mpg%divFcP(i,1), mpg%divFcP(i,1)+mpg%divFcP(i,2)-1
           iVx1 = mpg%fcVx(mpg%divFc(j),1)
           iVx2 = mpg%fcVx(mpg%divFc(j),2)
-          do k = 1, max(1,mpg%nXpt) ! to handle limiter cases
+          if (mpg%nXpt.gt.0) then
+            kmax = mpg%nXpt
+          else
+            kmax = max(mpg%nTgc,mpg%nStr)
+          end if
+          do k = 1, kmax
             do l = mpg%strVxP(k,1), mpg%strVxP(k,1)+mpg%strVxP(k,2)-1
               if (iVx1.eq.mpg%strVx(l)) then
                 if((gm%psi_increasing .and.
