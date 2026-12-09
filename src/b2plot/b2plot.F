@@ -9382,20 +9382,9 @@ c
       end subroutine select_eirene_command
 
       subroutine select_wall_stack
-      integer i
-      integer ibnd, itrack
-      integer k, igrp
-      real (kind=R8), allocatable :: wq(:,:)
-      character*40, allocatable :: wtext(:)
-      external wall_estimates, eirene_wall_init, eirene_wall_field,
-     .  eirene_wall_copy, b2pwrdparts, b2pwrdfield, wall_heat_field
+      integer i, ibnd, itrack
 
       cflag=.true.
-      select case(cval)
-        case('walltemp','sput','sput2','sputchem','sputres',
-     .       'backscat','backscae','impdepth')
-          call wall_estimates(mpg,geo,ns,state%rt%rza)
-      end select
       WVALUE: select case(cval)
         case('wallarea')
           description='Wall area (m^{2})'
@@ -9413,12 +9402,6 @@ c
           description='Wall heat flux (W/m^{2})'
           nz=1
           call wall_copy(wall_heatflux,1.0_R8,nz,textbl)
-        case('wallrad')
-          description='Wall radiation load (W.m^{-2})'
-          nz=1
-          data=0.0_R8
-          call b2pwrdwl(nbnd,r1,z1,r2,z2,data)
-          call wall_copy(data,1.0_R8,nz,textbl)
         case('r1')
           description='Wall start R position (m)'
           nz=1
@@ -9548,12 +9531,6 @@ c
           data(istack(iistack)+1:nbnd) = 0.0_R8
           write(*,*) '"iwle" option with ',ipop(istack,iistack)
           call wall_copy(data,1.0_R8,nz,textbl)
-        case ('wstrat')
-!         the next EIRENE wall quantity of this stratum only
-          stack_req=(/1,0,0,0,0,0,0/)
-          if(bad_args(stack_req)) return
-          ew_stratum=ipop(istack,iistack)
-          return
         case ('iweq')
           description='iweq'
           nz=1
@@ -9675,10 +9652,8 @@ c
           call wall_copy(data,1.0_R8,nz,textbl)
         case('sput')
           description='Physical sputtering yield'
-          if (sput_dst.lt.0) then
-            description=trim(description)//' of the wall by'
-          else if (sput_frac_flag.eq.0) then
-            if (sput_dst.ge.ns) return
+          if (sput_frac_flag.eq.0) then
+            if (sput_dst.lt.0 .or. sput_dst.ge.ns) return
             description=trim(description)//' of'//
      .       trim(textpl(sput_dst))//' by'
           else
@@ -9688,10 +9663,8 @@ c
           call wall_copy(physical_sputtering,1.0_R8,nz,textwl)
         case('sput2')
           description='Physical sputtering energy yield'
-          if (sput_dst.lt.0) then
-            description=trim(description)//' of the wall by'
-          else if (sput_frac_flag.eq.0) then
-            if (sput_dst.ge.ns) return
+          if (sput_frac_flag.eq.0) then
+            if (sput_dst.lt.0 .or. sput_dst.ge.ns) return
             description=trim(description)//' of' //
      .       trim(textpl(sput_dst)) //' by'
           else
@@ -9719,106 +9692,6 @@ c
           description='Backscattering energy fraction'
           nz=nsw
           call wall_copy(backscattering_energy,1.0_R8,nz,textwl)
-        case('impdepth')
-          description='Mean implantation depth (m)'
-          nz=ns
-          call wall_copy(implant_depth,1.0_R8,nz,textpl)
-        case('wldna','wldnm','wldra','wldrm','ewlda','ewldm','ewldea',
-     .       'ewldem','ewldt','ewldk','ewldp','wldpa','wldpm','ewldrp',
-     .       'wldspta','wldsptm','wlpump')
-          select case(cval)
-          case('wldna')
-            description='Incident atom flux (m^{-2}.s^{-1})'
-          case('wldnm')
-            description='Incident molecule flux (m^{-2}.s^{-1})'
-          case('wldra')
-            description='Backscattered atom flux (m^{-2}.s^{-1})'
-          case('wldrm')
-            description='Backscattered molecule flux (m^{-2}.s^{-1})'
-          case('ewlda')
-            description='Incident atom energy flux (W.m^{-2})'
-          case('ewldm')
-            description='Incident molecule energy flux (W.m^{-2})'
-          case('ewldea')
-            description='Energy re-emitted by backscattered atoms'//
-     .       ' (W.m^{-2})'
-          case('ewldem')
-            description='Energy re-emitted by backscattered '//
-     .       'molecules (W.m^{-2})'
-          case('ewldt')
-            description='Net neutral energy load (W.m^{-2})'
-          case('ewldk')
-            description='Net kinetic energy load of the neutrals '//
-     .       '(W.m^{-2})'
-          case('ewldp')
-            description='Potential energy of molecules formed at '//
-     .       'the wall (W.m^{-2})'
-          case('wldpa')
-            description='Atoms released by backscattered and '//
-     .       'thermally re-emitted ions (m^{-2}.s^{-1})'
-          case('wldpm')
-            description='Molecules released by backscattered and '//
-     .       'thermally re-emitted ions (m^{-2}.s^{-1})'
-          case('ewldrp')
-            description='Energy released by backscattered and '//
-     .       'thermally re-emitted ions (W.m^{-2})'
-          case('wldspta')
-            description='Sputtered atoms (m^{-2}.s^{-1})'
-          case('wldsptm')
-            description='Sputtered molecules (m^{-2}.s^{-1})'
-          case('wlpump')
-            description='Pumped flux (m^{-2}.s^{-1})'
-          end select
-          call eirene_wall_init
-          if (n_ewall.le.0) then
-            write(*,*) 'No EIRENE wall data (fort.44)'
-            return
-          end if
-          call eirene_wall_field(cval,wall_tmp,nz,igrp,ns)
-          if (nz.le.0) then
-            write(*,*) 'No EIRENE species for ',trim(cval)
-            return
-          end if
-          select case(igrp)
-          case(1)
-            call eirene_wall_copy(wall_tmp,nz,textan)
-          case(2)
-            call eirene_wall_copy(wall_tmp,nz,textmn)
-          case(4)
-            call eirene_wall_copy(wall_tmp,nz,textwl(ns))
-          case default
-            call eirene_wall_copy(wall_tmp,nz,textbl)
-          end select
-        case('ewsurf')
-!         EIRENE surface of each EIRENE wall element: 1 to nlim the
-!         additional surfaces, nlim+i the non-default standard surface
-!         i (their type, ILIIN, in isrftype of fort.44), 0 none
-          description='Eirene surface of the element'
-          call eirene_wall_init
-          if (n_ewall.le.0) then
-            write(*,*) 'No EIRENE wall data (fort.44)'
-            return
-          end if
-          nz=1
-          wall_tmp(:,0)=0.0_R8
-          wall_tmp(1:n_ewall,0)=real(ew_srf(1:n_ewall),R8)
-          call eirene_wall_copy(wall_tmp,nz,textbl)
-        case('walldep')
-          description='Net deposited energy flux (W.m^{-2})'
-          nz=1
-          data=0.0_R8
-          call b2pwrdwl(nbnd,r1,z1,r2,z2,data)
-          data(1:nbnd)=data(1:nbnd)+wall_heatflux(1:nbnd)
-          call eirene_wall_init
-          if (n_ewall.gt.0) then
-            call eirene_wall_field('ewldt',wall_tmp,k,igrp,ns)
-            data(1:nbnd)=data(1:nbnd)+wall_tmp(1:nbnd,0)
-            call eirene_wall_field('ewldrp',wall_tmp,k,igrp,ns)
-            data(1:nbnd)=data(1:nbnd)-wall_tmp(1:nbnd,0)
-          else
-            write(*,*) 'No EIRENE wall data: neutral terms left out'
-          end if
-          call wall_copy(data,1.0_R8,nz,textbl)
         case('erosion')
           description='Gross erosion'
           nz=ntargsp
@@ -10126,89 +9999,6 @@ c normalised weights is 1
             endif
           enddo
           call wall_copy(wall_tmp,1.0_R8,nz,texttrack)
-        case('wradel','wradsrc','wradreg')
-!         wallrad split into parts that add up to it
-          select case(cval)
-          case('wradel')
-            description='Wall radiation load by element (W.m^{-2})'
-            k=1
-          case('wradsrc')
-            description='Wall radiation load by source (W.m^{-2})'
-            k=2
-          case default
-            description=
-     .       'Wall radiation load by emitting region (W.m^{-2})'
-            k=3
-          end select
-          allocate(wq(nbnd,size(wall_tmp,2)), wtext(size(wall_tmp,2)))
-          call b2pwrdparts(k,nbnd,r1,z1,r2,z2,size(wall_tmp,2),wq,nz,
-     .      wtext)
-          wall_tmp(1:nbnd,0:nz-1)=wq(1:nbnd,1:nz)
-          if (nz.gt.0) call wall_copy(wall_tmp,1.0_R8,nz,wtext)
-          deallocate(wq, wtext)
-          if (nz.le.0) cflag=.false.
-        case('wrad3d')
-!         wall load of the radiation density on the matrix stack
-          stack_req=(/0,0,0,1,0,0,0/)
-          if(bad_args(stack_req)) return
-          description='Wall load of the radiation density (W.m^{-2})'
-          nz=ndim(2,iwrk)
-          allocate(wq(nbnd,nz), wtext(nz))
-          call b2pwrdfield(work(1,0,iwrk),nz,nbnd,r1,z1,r2,z2,wq)
-          wall_tmp(1:nbnd,0:nz-1)=wq(1:nbnd,1:nz)
-          wtext(1:nz)=textwk(0:nz-1,iwrk)
-          iwrk=iwrk-1
-          call wall_copy(wall_tmp,1.0_R8,nz,wtext)
-          deallocate(wq, wtext)
-        case('wthload','wthlpl','wthlrad','wthlneu','wthclass',
-     .       'wthsurf','wthmean','wthir','wthirmn','wthdir',
-     .       'wthupk','wthsect','wthtor','wthirtor','wthhist',
-     .       'wthparts','wthemis')
-!         wall heat (wall_heat.F) on the B2.5 wall elements
-          select case(cval)
-          case('wthload')
-            description='Heat load of the wall elements (W.m^{-2})'
-          case('wthlpl')
-            description='Plasma heat load (W.m^{-2})'
-          case('wthlrad')
-            description='Radiation heat load (W.m^{-2})'
-          case('wthlneu')
-            description='Neutrals heat load (W.m^{-2})'
-          case('wthclass')
-            description='Wall heat class of the element'
-          case('wthsurf')
-            description='Surface temperature, hottest point (K)'
-          case('wthmean')
-            description='Surface temperature, mean over the tile (K)'
-          case('wthir')
-            description=
-     .       'IR radiance, hottest point (W.m^{-2}.sr^{-1})'
-          case('wthirmn')
-            description=
-     .       'IR radiance, mean over the tile (W.m^{-2}.sr^{-1})'
-          case('wthdir')
-            description='Toroidal direction of the tiles'
-          case('wthupk')
-            description='Position of the hottest point along the tile'
-          case('wthsect')
-            description='Tile sectors'
-          case('wthtor')
-            description='Surface temperature along the tile (K)'
-          case('wthirtor')
-            description=
-     .       'IR radiance along the tile (W.m^{-2}.sr^{-1})'
-          case('wthhist')
-            description='Hottest surface temperature in time (K)'
-          case('wthparts')
-            description='Heat loads of the tile parts (W.m^{-2})'
-          case('wthemis')
-            description='Emissivity of the surface'
-          end select
-          allocate(wtext(size(wall_tmp,2)))
-          call wall_heat_field(cval,ns,wall_tmp,nwall,size(wall_tmp,2),
-     .      nz,wtext)
-          call wall_copy(wall_tmp,1.0_R8,nz,wtext)
-          deallocate(wtext)
         case default WVALUE
           cflag=.false.
       END SELECT WVALUE
@@ -10225,7 +10015,6 @@ c normalised weights is 1
 
       subroutine select_wall_command
       integer i, is, ix, iy, iclv, iseg
-      external wall_heat_write, wall_heat_read
 
       cflag=.true.
       WFVALUE: select case (cval)
@@ -11102,14 +10891,6 @@ c normalised weights is 1
           call pop_stack(stack_req)
         case('woff')     ! turn off wall plots
           call walloff
-        case('wthget')   ! wall heat options and elements to a file
-          stack_req=(/0,0,1,0,0,0,0/)
-          if(bad_args(stack_req)) return
-          call wall_heat_write(spop(sstack,isstack),ns)
-        case('wthset')   ! wall heat options and elements from a file
-          stack_req=(/0,0,1,0,0,0,0/)
-          if(bad_args(stack_req)) return
-          call wall_heat_read(spop(sstack,isstack),ns)
         case default WFVALUE
           cflag=.false.
       END SELECT WFVALUE

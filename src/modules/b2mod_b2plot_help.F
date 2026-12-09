@@ -5,7 +5,7 @@
       integer nlabels,nfns,nsparameters,nconstants
       integer nwlabels,nelabels,nwfns,ntrgfns
       parameter(nlabels=506,nfns=223,nsparameters=34,nelabels=36,
-     *     nconstants=10,nefns=48,nwfns=64,nwlabels=140,ntrgfns=89)
+     *     nconstants=10,nefns=48,nwfns=62,nwlabels=97,ntrgfns=89)
 
       integer, save ::
      * dimensions(nlabels), wdimensions(nwlabels), edimensions(nelabels)
@@ -1016,94 +1016,6 @@
      5 'Coating Kappa_perp A5 polynomial factor (W/m/K^{5})',
      6 'iwne',
      7 'iswne'/
-      data wlabels(98:99) / 'wallrad' , 'impdepth' /
-      data wdescriptions(98:99) /
-     1 'Wall radiation load (W.m^{-2})',
-     2 'Mean implantation depth (m)'/
-      data wdimensions(98:99) / 1, 2 /
-      data wlabels(100:115) /
-     1 'wldna'   , 'wldnm'   , 'wldra'   , 'wldrm'   , 'ewlda'   ,
-     2 'ewldm'   , 'ewldea'  , 'ewldem'  , 'ewldt'   , 'wldpa'   ,
-     3 'wldpm'   , 'ewldrp'  , 'wldspta' , 'wldsptm' , 'wlpump'  ,
-     4 'walldep' /
-      data wdescriptions(100:115) /
-     1 'Incident atom flux (m^{-2}.s^{-1})',
-     2 'Incident molecule flux (m^{-2}.s^{-1})',
-     3 'Backscattered atom flux (m^{-2}.s^{-1})',
-     4 'Backscattered molecule flux (m^{-2}.s^{-1})',
-     5 'Incident atom energy flux (W.m^{-2})',
-     6 'Incident molecule energy flux (W.m^{-2})',
-     7 'Energy re-emitted by backscattered atoms (W.m^{-2})',
-     8 'Energy re-emitted by backscattered molecules (W.m^{-2})',
-     9 'Net neutral energy load (W.m^{-2})',
-     * 'Atoms from backscattered and re-emitted ions (m^{-2}.s^{-1})',
-     1 'Molecules from backscattered, re-emitted ions (m^{-2}.s^{-1})',
-     2 'Energy from backscattered and re-emitted ions (W.m^{-2})',
-     3 'Sputtered atoms (m^{-2}.s^{-1})',
-     4 'Sputtered molecules (m^{-2}.s^{-1})',
-     5 'Pumped flux (m^{-2}.s^{-1})',
-     6 'Net deposited energy flux (W.m^{-2})'/
-      data wdimensions(100:115) /
-     1 2,       2,      2,      2,      2,
-     2 2,       2,      2,      1,      2,
-     3 2,       1,      2,      2,      2,
-     4 1/
-      data wlabels(116:116) / 'wstrat' /
-      data wdescriptions(116:116) /
-     1 'The next EIRENE wall quantity of one stratum only'/
-      data wdimensions(116:116) / 1 /
-      data wlabels(117:118) / 'ewldk', 'ewldp' /
-      data wdescriptions(117:118) /
-     1 'Net kinetic energy load of the neutrals (W.m^{-2})',
-     2 'Potential energy of molecules formed at the wall (W.m^{-2})'/
-      data wdimensions(117:118) / 1, 1 /
-      data wlabels(119:119) / 'ewsurf' /
-      data wdescriptions(119:119) /
-     1 'Eirene surface of the element'/
-      data wdimensions(119:119) / 1 /
-      data wlabels(120:123) / 'wradel', 'wradsrc', 'wradreg', 'wrad3d' /
-      data wdescriptions(120:123) /
-     1 'Wall radiation load by element (W.m^{-2})',
-     2 'Wall radiation load by source (W.m^{-2})',
-     3 'Wall radiation load by emitting region (W.m^{-2})',
-     4 'Wall load of the radiation density on the stack (W.m^{-2})'/
-      data wdimensions(120:123) / 2, 2, 2, 2 /
-      data wlabels(124:140) /
-     1 'wthload', 'wthlpl', 'wthlrad', 'wthlneu', 'wthclass',
-     2 'wthsurf', 'wthmean', 'wthir', 'wthirmn',
-     3 'wthdir', 'wthupk', 'wthsect', 'wthtor', 'wthirtor',
-     4 'wthhist', 'wthparts', 'wthemis' /
-      data wdescriptions(124:140) /
-     1 'Heat load of the wall elements (W.m^{-2})',
-     2 'Plasma heat load (W.m^{-2})',
-     3 'Radiation heat load (W.m^{-2})',
-     4 'Neutrals heat load (W.m^{-2})',
-     5 'Wall heat class of the element',
-     6 'Surface temperature, hottest point (K)',
-     7 'Surface temperature, mean over the tile (K)',
-     8 'IR radiance, hottest point (W.m^{-2}.sr^{-1})',
-     9 'IR radiance, mean over the tile (W.m^{-2}.sr^{-1})',
-     * 'Toroidal direction of the tiles',
-     1 'Position of the hottest point along the tile',
-     2 'Tile sectors',
-     3 'Surface temperature along the tile (K)',
-     4 'IR radiance along the tile (W.m^{-2}.sr^{-1})',
-     5 'Hottest surface temperature in time (K)',
-     6 'Heat loads of the tile parts (W.m^{-2})',
-     7 'Emissivity of the surface'/
-      data wdimensions(124:140) /
-     1 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1 /
-      data efns /
-     1 'edims', 'sumt' , 'esurf', 'eabs' , 'esumz',
-     2 'em+'  , 'em-'  , 'em*'  , 'em/'  , 'rem+' ,
-     3 'rem-' , 'rem*' , 'rem/' , 'rem**', 'edrop',
-     4 'edup' , 'eswap', 'eover', 'elist', 'esel' ,
-     5 'ezsel', 'emmin', 'emmax', 'remmi', 'remma',
-     6 'emlt' , 'emle' , 'emeq' , 'emne' , 'emgt' ,
-     7 'emge' , 'elog' , 'eln'  , 'esqrt', 'eexp' ,
-     8 'ezrng', 'echs' , 'etos' , 'epos' , 'evac' ,
-     9 'echor', 'echbx', 'echvl', 'echmp', 'ecam' ,
-     * 'eoutp', 'eprt' , 'eavg'/
       data wfns /
      1 'wall' , 'wall_ank', 'logw' , 'linw' , 'logxw',
      2 'linxw', 'plwl'    , 'sumw' , 'intw' , 'intw*',
@@ -1117,7 +1029,7 @@
      * 'wlog' , 'wln'     , 'wsqrt', 'wexp' , 'wzrng',
      1 'wchs' , 'wtos'    , 'wtot' , 'wpos' , 'wsaw' ,
      2 'wallf', 'outpw'   , 'wprt' , 'wtab' , 'wlld' ,
-     3 'woff' , 'wlist'   , 'wthget', 'wthset'/
+     3 'woff' , 'wlist'/
       data trgfns /
      1 'logtrg'  , 'lintrg'  , 'tclvs'   , 'tclvd'   , 'tclvn'   ,
      2 'trg.w'   , 'trg.z'   , 'sumtrgw' , 'sumtrgz' , 'inttrgw' ,
