@@ -46,25 +46,11 @@
 #ifdef _OPENMP
 !$OMP THREADPRIVATE(sputter_yield, sputter_yield2)
 #endif
-c Relaxed sputter yields per wall element, as used in the run
-#ifdef ALLOCATE_AND_NAMELIST
-      real (kind=R8), allocatable, save ::
-     *  wall_sputter_yield(:,:,:), wall_sputter_yield2(:,:,:)
-#else
-      real (kind=R8), save ::
-     *  wall_sputter_yield(nwall,0:NSDMAX-1,1:2),
-     *  wall_sputter_yield2(nwall,0:NSDMAX-1,1:2)
-#endif
-#ifdef _OPENMP
-!$OMP THREADPRIVATE(wall_sputter_yield, wall_sputter_yield2)
-#endif
       integer, save :: jagged_rates=0
 
-      integer, save :: nx_sp, ny_sp, ns_sp, nbnd_sp
+      integer, save :: nx_sp, ny_sp, ns_sp
       namelist /sputter_save/ nx_sp, ny_sp, ns_sp,
      *   sputter_yield, sputter_yield2
-      namelist /wall_sputter_save/ nbnd_sp, ns_sp,
-     *   wall_sputter_yield, wall_sputter_yield2
       real (kind=R8), save :: a1t(95), a2t(92), dd(92)
 c
 c  data table a1t : * * * * * * * * * * * * * * * * * * * * * * * * * *
@@ -186,8 +172,6 @@ c  z2 = 91 - 92
 #ifdef ALLOCATE_AND_NAMELIST
       allocate(sputter_yield(-1:nxd,-1:nyd,0:nsd-1,2))
       allocate(sputter_yield2(-1:nxd,-1:nyd,0:nsd-1,2))
-      allocate(wall_sputter_yield(nwall,0:nsd-1,2))
-      allocate(wall_sputter_yield2(nwall,0:nsd-1,2))
 #else
       errdim=.false.
       if(nxd.gt.nxmax) then
@@ -207,8 +191,6 @@ c  z2 = 91 - 92
 #endif
       sputter_yield=0.0_R8
       sputter_yield2=0.0_R8
-      wall_sputter_yield=0.0_R8
-      wall_sputter_yield2=0.0_R8
       ntargsp=0
       target_index=0
       target_intcode=-1
@@ -242,8 +224,6 @@ c  z2 = 91 - 92
 #ifdef ALLOCATE_AND_NAMELIST
       deallocate(sputter_yield)
       deallocate(sputter_yield2)
-      deallocate(wall_sputter_yield)
-      deallocate(wall_sputter_yield2)
 #endif
       deallocate(monolayer_l)
       return
@@ -283,46 +263,6 @@ c  z2 = 91 - 92
   999 call xerrab ('Error while reading SPUTTER_SAVE namelist!')
 #endif
       end subroutine read_b2mod_sputter_namelist
-
-c Sputter yields per wall element, where XYMAP is not used
-      subroutine read_b2mod_wall_sputter_namelist(nread,edition,found)
-      implicit none
-      integer nread
-      character*4 edition
-      logical found
-      character*256 filename
-      logical file_ok
-      external find_file, xertst
-
-      if (edition.eq.'    ') then
-        filename = 'b2.sputter_save.parameters'
-      else
-        filename = 'b2.sputter_save.parameters.'//edition
-      endif
-      call find_file(filename,file_ok)
-      if(file_ok) then
-        open(nread,file=trim(filename))
-        write(6,*) 'Reading ',trim(filename)
-        nbnd_sp = nbnd
-#ifdef USE_MPI
-        read(nread,wall_sputter_save,err=999)
-#else
-        read(nread,wall_sputter_save)
-#endif
-        write(6,*) 'Read ',trim(filename)
-        close(nread)
-        call xertst(nbnd_sp.eq.nbnd,
-     .   'b2.sputter_save.parameters: inconsistent wall elements')
-      else
-        write(*,*) 'No ', trim(filename)
-      endif
-      found = maxval(wall_sputter_yield).gt.0.0_R8 .or.
-     .        maxval(wall_sputter_yield2).gt.0.0_R8
-      return
-#ifdef USE_MPI
-  999 call xerrab ('Error while reading WALL_SPUTTER_SAVE namelist!')
-#endif
-      end subroutine read_b2mod_wall_sputter_namelist
 
       subroutine write_b2mod_sputter_namelist(nwrite,nx,ny,ns,edition)
       use b2mod_math
@@ -382,74 +322,6 @@ cxpb  Replaced with explicit writing of nonzero elements only
       endif
       return
       end subroutine write_b2mod_sputter_namelist
-
-c Sputter yields of the wall elements, in the format read at start-up
-      subroutine write_b2mod_wall_sputter_namelist(nwrite,ns,edition)
-      use b2mod_math
-      implicit none
-      integer nwrite, ns
-      character*4 edition
-      integer ix, iy, is, ib, ibnd
-      real (kind=R8) :: tmp1, tmp2
-      character*256 filename
-
-      if (any(xymap_tmp.ne.0)) then
-        sputter_yield=0.0_R8
-        sputter_yield2=0.0_R8
-        do iy = -1, ny_sp
-          do ix = -1, nx_sp
-            ibnd = xymap_tmp(ix,iy)
-            if (ibnd.gt.0) then
-              sputter_yield(ix,iy,:,:) = wall_sputter_yield(ibnd,:,:)
-              sputter_yield2(ix,iy,:,:) = wall_sputter_yield2(ibnd,:,:)
-            endif
-          enddo
-        enddo
-        call write_b2mod_sputter_namelist(nwrite,nx_sp,ny_sp,ns,edition)
-      else if(maxval(wall_sputter_yield).gt.0.0_R8.or.
-     .        maxval(wall_sputter_yield2).gt.0.0_R8) then
-        if (edition.eq.'    ') then
-          filename = 'b2.sputter_save.parameters'
-        else
-          filename = 'b2.sputter_save.parameters.'//edition
-        endif
-        open(nwrite,file=trim(filename))
-        write(nwrite,'(a18)') '&WALL_SPUTTER_SAVE'
-        write(nwrite,'(a10,i5,a1)') 'NBND_SP = ', nbnd, ','
-        write(nwrite,'(a8,i4,a1)') 'NS_SP = ', ns, ','
-        do ibnd = 1, nbnd
-          do is = 0, ns-1
-            if ( wall_sputter_yield(ibnd,is,1).ne.0.0_R8 .or.
-     &           wall_sputter_yield(ibnd,is,2).ne.0.0_R8 .or.
-     &          wall_sputter_yield2(ibnd,is,1).ne.0.0_R8 .or.
-     &          wall_sputter_yield2(ibnd,is,2).ne.0.0_R8) then
-              do ib = 1, 2
-                if (abs(wall_sputter_yield(ibnd,is,ib)).lt.cutlo) then
-                  tmp1 = 0.0_R8
-                else
-                  tmp1 = wall_sputter_yield(ibnd,is,ib)
-                end if
-                if (abs(wall_sputter_yield2(ibnd,is,ib)).lt.cutlo) then
-                  tmp2 = 0.0_R8
-                else
-                  tmp2 = wall_sputter_yield2(ibnd,is,ib)
-                end if
-                write(nwrite,
-     &           '(a19,i5,a1,i3,a1,i1,a2,1pe21.13e3,'//
-     &            'a22,i5,a1,i3,a1,i1,a2,1pe21.13e3,a1)')
-     .           'WALL_SPUTTER_YIELD(',ibnd,',',is,',',ib,')=',tmp1,
-     .           ', WALL_SPUTTER_YIELD2(',ibnd,',',is,',',ib,')=',tmp2,
-     .           ','
-              end do
-            end if
-          end do
-        end do
-        write(nwrite,'(a1)') '/'
-        close(nwrite)
-        write(*,*) 'Saved ',trim(filename)
-      endif
-      return
-      end subroutine write_b2mod_wall_sputter_namelist
 
       subroutine read_sputter_data(nsd,column,sput_model,refl_model)
       use b2mod_b2cmpa
@@ -511,10 +383,7 @@ c Sputter yields of the wall elements, in the format read at start-up
           iss = 0
           do while (.not.found .and. iss.lt.nsd)
             if (is_neutral(iss)) then
-c a constituent that is a plasma species has its data as a sputtering
-c target only if it is one
               found = nint(zn(iss)).eq.matsurf_nzconstituents(ibnd,is)
-     .          .and. target_index(matsurf_nzconstituents(ibnd,is)).gt.0
               iss = iss + 1
             else
               iss = iss + nint(zn(iss))
@@ -805,53 +674,37 @@ c      write(*,*) 'sputter called',is,te
      *              ntargsp,issput,target_intcode(ntargsp)
         call xerrab('sputter: wrong issput')
       endif
-      sputter=sputter_t(is,zb,itargsp,zn(issput),am(issput),te)
-      return
-      end function sputter
-
-c  Physical sputtering yield of species is of charge zb at energy te (J)
-c  on target itargsp of nuclear charge z2 and mass am2 (amu): TRIM data
-c  of the angle chosen, out of their range scaled with physput
-      function sputter_t(is,zb,itargsp,z2,am2,te)
-      use b2mod_b2cmpa
-      implicit none
-      integer is, itargsp
-      real (kind=R8) ::
-     *   sputter_t, zb, z2, am2, te, yldphy_lowlim, yldphy_hilim,
-     *   yldphy_te, f
-      integer iss, ib, it, ih, lng
-      iss=sputter_index(is)
       lng=sputter_length(iss,itargsp)
       if(lng.eq.0) then
-        call physput(te/ev,zb,zn(is),z2,
-     *    am(is),am2,itargsp,sputter_t)
+        call physput(te/ev,zb,zn(is),zn(issput),
+     *    am(is),am(issput),itargsp,sputter)
         return
       endif
       if(lng.eq.-1.or.te.le.0.0_R8) then
-        sputter_t = 0.0_R8
+        sputter = 0.0_R8
         return
       endif
 
       if(te.le.sputter_energy(1,iss,itargsp)) then
 c       write(*,*) 'te <= lower limit'
         call physput(sputter_energy(1,iss,itargsp)/ev,zb,zn(is),
-     &   z2,am(is),am2,itargsp,yldphy_lowlim)
+     &   zn(issput),am(is),am(issput),itargsp,yldphy_lowlim)
         call physput(te/ev,zb,zn(is),
-     &   z2,am(is),am2,itargsp,yldphy_te)
+     &   zn(issput),am(is),am(issput),itargsp,yldphy_te)
         if (yldphy_lowlim.gt.0.0_R8.and.Yldphy_te.gt.0.0_R8) then
-          sputter_t=sputter_coefficient(1,iss,itargsp)/
+          sputter=sputter_coefficient(1,iss,itargsp)/
      1     yldphy_lowlim*yldphy_te
         else
-          sputter_t = 0.0_R8
+          sputter = 0.0_R8
         endif
         return
       elseif(te.ge.sputter_energy(lng,iss,itargsp)) then
 c       write(*,*) 'te >= upper limit'
         call physput(sputter_energy(lng,iss,itargsp)/ev,zb,zn(is),
-     &   z2,am(is),am2,itargsp,yldphy_hilim)
+     &   zn(issput),am(is),am(issput),itargsp,yldphy_hilim)
         call physput(te/ev,zb,zn(is),
-     &   z2,am(is),am2,itargsp,yldphy_te)
-        sputter_t=sputter_coefficient(lng,iss,itargsp)/
+     &   zn(issput),am(is),am(issput),itargsp,yldphy_te)
+        sputter=sputter_coefficient(lng,iss,itargsp)/
      1   yldphy_hilim*yldphy_te
         return
       else
@@ -865,7 +718,7 @@ c   10  ih=(ib+it)/2
           elseif(te.gt.sputter_energy(ih,iss,itargsp)) then
             ib=ih
           else
-            sputter_t=sputter_coefficient(ih,iss,itargsp)
+            sputter=sputter_coefficient(ih,iss,itargsp)
             return
           endif
 c       write(*,*) it-ib
@@ -877,19 +730,19 @@ c                  sputter_energy(it,iss,itargsp)
      1       (sputter_energy(it,iss,itargsp)-
      2        sputter_energy(ib,iss,itargsp))
         if(jagged_rates.eq.0) then
-          sputter_t=f*
+          sputter=f*
      1     (sputter_coefficient(it,iss,itargsp)-
      2     sputter_coefficient(ib,iss,itargsp))+
      1     sputter_coefficient(ib,iss,itargsp)
         else
-          sputter_t=f*
+          sputter=f*
      1     (sputter_coefficient(it,iss,itargsp)-
      2     sputter_coefficient(ib,iss,itargsp))+
      1     sputter_coefficient(it,iss,itargsp)
         endif
         return
       endif
-      end function sputter_t
+      end function sputter
 c
 c  Function to evaluate the sputtered energy from TRIM data.
       function sputter2(is,issput,te)
@@ -909,32 +762,19 @@ c      write(*,*) 'sputter2 called',is,te
       else
         call xerrab('sputter2: wrong issput')
       endif
-      sputter2=sputter2_t(is,itargsp,te)
-      return
-      end function sputter2
-
-c  Sputtered energy yield of species is at energy te (J) on target
-c  itargsp, TRIM data of the angle chosen
-      function sputter2_t(is,itargsp,te)
-      use b2mod_b2cmpa
-      implicit none
-      real (kind=R8) ::
-     *   sputter2_t, te, f
-      integer is, itargsp, iss, ib, it, ih, lng
-      iss=sputter_index(is)
       lng=sputter_length2(iss,itargsp)
       if(lng.eq.0) then
-        sputter2_t = 0.0_R8
+        sputter2 = 0.0_R8
         return
       endif
 
       if(te.le.sputter_energy2(1,iss,itargsp)) then
 c       write(*,*) 'te <= lower limit'
-        sputter2_t = 0.0_R8
+        sputter2 = 0.0_R8
         return
       elseif(te.ge.sputter_energy2(lng,iss,itargsp)) then
 c       write(*,*) 'te >= upper limit'
-        sputter2_t=sputter_coefficient2(lng,iss,itargsp)
+        sputter2=sputter_coefficient2(lng,iss,itargsp)
         return
       else
         ib=1
@@ -947,7 +787,7 @@ c   10  ih=(ib+it)/2
           elseif(te.gt.sputter_energy2(ih,iss,itargsp)) then
             ib=ih
           else
-            sputter2_t=sputter_coefficient2(ih,iss,itargsp)
+            sputter2=sputter_coefficient2(ih,iss,itargsp)
             return
           endif
 c       write(*,*) it-ib
@@ -959,17 +799,17 @@ c     @     sputter_energy2(it,iss,itargsp)
      1       (sputter_energy2(it,iss,itargsp)-
      2        sputter_energy2(ib,iss,itargsp))
         if(jagged_rates.eq.0) then
-          sputter2_t=f*(sputter_coefficient2(it,iss,itargsp)-
+          sputter2=f*(sputter_coefficient2(it,iss,itargsp)-
      1     sputter_coefficient2(ib,iss,itargsp))+
      1     sputter_coefficient2(ib,iss,itargsp)
         else
-          sputter2_t=f*(sputter_coefficient2(it,iss,itargsp)-
+          sputter2=f*(sputter_coefficient2(it,iss,itargsp)-
      1     sputter_coefficient2(ib,iss,itargsp))+
      1     sputter_coefficient2(it,iss,itargsp)
         endif
         return
       endif
-      end function sputter2_t
+      end function sputter2
 
       function reflect(is,te,ibnd)
       use b2mod_b2cmpa
@@ -1021,33 +861,29 @@ c         write(*,*) 'te >= upper limit'
             elseif(te.gt.reflect_energy(ih,iss,itargsp)) then
               ib=ih
             else
-              ib=ih
-              it=ih
+              reffrac=reflect_coefficient(ih,iss,itargsp)
+              return
             endif
           enddo
 c         write(*,*)
 c    1     reflect_energy(ib,iss,itargsp)/ev,te/ev,
 c    2     reflect_energy(it,iss,itargsp)/ev
-          if(it.eq.ib) then  ! TRIM energy node
-            reffrac=reflect_coefficient(ib,iss,itargsp)
+          f=(te-reflect_energy(ib,iss,itargsp))/
+     1         (reflect_energy(it,iss,itargsp)-
+     2          reflect_energy(ib,iss,itargsp))
+          if(jagged_rates.eq.0) then
+            reffrac=f*
+     1       (reflect_coefficient(it,iss,itargsp)-
+     2        reflect_coefficient(ib,iss,itargsp))+
+     1        reflect_coefficient(ib,iss,itargsp)
           else
-            f=(te-reflect_energy(ib,iss,itargsp))/
-     1           (reflect_energy(it,iss,itargsp)-
-     2            reflect_energy(ib,iss,itargsp))
-            if(jagged_rates.eq.0) then
-              reffrac=f*
-     1         (reflect_coefficient(it,iss,itargsp)-
-     2          reflect_coefficient(ib,iss,itargsp))+
-     1          reflect_coefficient(ib,iss,itargsp)
-            else
-              reffrac=f*
-     1         (reflect_coefficient(it,iss,itargsp)-
-     2          reflect_coefficient(ib,iss,itargsp))+
-     1          reflect_coefficient(it,iss,itargsp)
-            endif
+            reffrac=f*
+     1       (reflect_coefficient(it,iss,itargsp)-
+     2        reflect_coefficient(ib,iss,itargsp))+
+     1        reflect_coefficient(it,iss,itargsp)
           endif
         endif
-        reflect=reflect+reffrac*layer_relconstituents(ibnd,isp)
+        reflect=reflect+reffrac*layer_nrelconstituents(ibnd,isp)
       enddo
       return
       end function reflect
@@ -1102,30 +938,26 @@ c       write(*,*) 'te >= upper limit'
             elseif(te.gt.reflect_energy2(ih,iss,itargsp)) then
               ib=ih
             else
-              ib=ih
-              it=ih
+              reffrac=reflect_coefficient2(ih,iss,itargsp)
+              return
             endif
           enddo
 c       write(*,*) reflect_energy2(ib,iss,itargsp)/ev,te/ev,
 c     @     reflect_energy2(it,iss,itargsp)/ev
-          if(it.eq.ib) then  ! TRIM energy node
-            reffrac=reflect_coefficient2(ib,iss,itargsp)
+          f=(te-reflect_energy2(ib,iss,itargsp))/
+     1       (reflect_energy2(it,iss,itargsp)-
+     2        reflect_energy2(ib,iss,itargsp))
+          if(jagged_rates.eq.0) then
+            reffrac=f*(reflect_coefficient2(it,iss,itargsp)-
+     1       reflect_coefficient2(ib,iss,itargsp))+
+     1       reflect_coefficient2(ib,iss,itargsp)
           else
-            f=(te-reflect_energy2(ib,iss,itargsp))/
-     1         (reflect_energy2(it,iss,itargsp)-
-     2          reflect_energy2(ib,iss,itargsp))
-            if(jagged_rates.eq.0) then
-              reffrac=f*(reflect_coefficient2(it,iss,itargsp)-
-     1         reflect_coefficient2(ib,iss,itargsp))+
-     1         reflect_coefficient2(ib,iss,itargsp)
-            else
-              reffrac=f*(reflect_coefficient2(it,iss,itargsp)-
-     1         reflect_coefficient2(ib,iss,itargsp))+
-     1         reflect_coefficient2(it,iss,itargsp)
-            endif
+            reffrac=f*(reflect_coefficient2(it,iss,itargsp)-
+     1       reflect_coefficient2(ib,iss,itargsp))+
+     1       reflect_coefficient2(it,iss,itargsp)
           endif
         endif
-        reflect2=reflect2+reffrac*layer_relconstituents(ibnd,isp)
+        reflect2=reflect2+reffrac*layer_nrelconstituents(ibnd,isp)
       enddo
       return
       end function reflect2
@@ -1433,22 +1265,6 @@ c  es   -> surface binding energy (heat of sublimation) of target (eV).
       else
         call xerrab('ressput: wrong issput')
       endif
-      call ressput_t(eo,zb,z1,z2,am1,am2,tp,gamma_in,itargsp,yldres)
-      return
-      end subroutine ressput
-
-c  RES yield on target itargsp (see ressput)
-      subroutine ressput_t(eo,zb,z1,z2,am1,am2,tp,gamma_in,itargsp,
-     @  yldres)
-
-      implicit none
-      real (kind=R8) :: eo, zb, z1, z2, am1, am2, tp, gamma_in,
-     @  yldres
-
-      real (kind=R8) :: pwr2by3, z123z223sum,
-     @  tpev, am2byam1, stoppwr, stoppwr1, stoppwr2,
-     @  yldparres, eobyetf, ethbyeo, eth, etf, gamma
-      integer itargsp
 
       gamma = gamma_in
       if (eo.le.0.0_R8 .or. gamma.le.0.0_R8 .or. nint(z2).ne.6) then
@@ -1500,7 +1316,7 @@ c       write(*,*) 'Radiation Enhanced Sublimation < 0, Ei = ', eo
       endif
 
       return
-      end subroutine ressput_t
+      end subroutine ressput
 
 
 C   Subroutine to evaluate thermal evaporation.
@@ -1577,7 +1393,7 @@ cxpb Contribution from bulk if species is part of bulk
       if (bulk) then
         vappres = 10.0_R8**(A/tp + B)
         flxthev = alpha*vappres/sqrt(2.0_R8*pi*am2*mp*tp*KBolt)*
-     .     (layer_relconstituents(ibnd,1)/
+     .     (layer_nrelconstituents(ibnd,1)/
      .    matsurf_relconstituents(ibnd,1))
         if (flxthev.le.0.0_R8) then
 c       write(*,*) 'Thermal evaporation < 0, Surface temp = ',tp
@@ -1598,7 +1414,7 @@ cxpb Also need to consider alloy contributions
       am2 = atomic_mass(layer_nzconstituents(ibnd,nz+itrack))
       vappres = 10.0_R8**(A/tp + B)
       flxthev = flxthev+alpha*vappres/sqrt(2.0_R8*pi*am2*mp*tp*KBolt)*
-     .  layer_relconstituents(ibnd,nz+itrack)
+     .  layer_nrelconstituents(ibnd,nz+itrack)
       qthev = qthev + flxthev * am(is) * mp * matsurf_heat_sublim(ibnd)
 
       return
@@ -1610,22 +1426,23 @@ c  surface assuming a 1-D steady state, heat diffusion with a
 c  thermal conductivity that varies with temperature as
 c   K(T) = 1/(KA * T + KB)
 
-      subroutine heatdiff0D(ibnd,Qtot,Tp)
+      subroutine heatdiff0D(ibnd,qin,qel,Tp)
       use b2mod_math
       implicit none
       integer ibnd
-      real (kind=R8) :: Qtot, TL, L, K, KB, KA, Tp, Tc, Td
+      real (kind=R8) :: qin, qel, Qtot, TL, L, K, KB, KA, Tp, Tc, Td
       logical :: coating
       real (kind=R8) :: layer_Kappa
       external layer_Kappa
 
 c  Inputs:
-c  Qtot -> incident heat flux (Joules/m^2/sec)
-c  TL   -> Temperature at x=L (x=0 is plasma facing surface,
-c                              x=L is the cold end).
-c  L    -> Thickness of the target plate (m).
-c  KB   -> parameter in the expression for conductivity (see above)
-c  KA   -> parameter in the expression for conductivity (see above)
+c  qin -> incident ion heat flux (Joules/m^2/sec)
+c  qel -> incident electron heat flux (Joules/m^2/sec)
+c  TL  -> Temperature at x=L (x=0 is plasma facing surface,
+c                             x=L is the cold end).
+c  L   -> Thickness of the target plate (m).
+c  KB  -> parameter in the expression for conductivity (see above)
+c  KA  -> parameter in the expression for conductivity (see above)
 
 c  Outputs:
 c  Tp -> Surface temperature (at x=0) (in Kelvins).
@@ -1647,6 +1464,7 @@ c  Consider adding the option of layer_thermal_contact
         Tp = TL
         return
       endif
+      Qtot = qel + qin
       coating = coating_thickness(ibnd).gt.0.0_R8 .and.
      . (coating_thickness(ibnd)+layer_thickness(ibnd)).gt.0.0_R8
       if (.not. coating) then
@@ -1787,8 +1605,8 @@ cxpb   in mixed materials scenarios, the layer_ arrays may vary over time
       sum = 0.0_R8
       do i = 1, layer_nconstituents(ibnd)
         a2 = a2t(layer_nzconstituents(ibnd,i))
-        a2eff = a2eff + layer_relconstituents(ibnd,i) * a2
-        sum = sum + layer_relconstituents(ibnd,i)
+        a2eff = a2eff + layer_nrelconstituents(ibnd,i) * a2
+        sum = sum + layer_nrelconstituents(ibnd,i)
       enddo
       a2 = a2eff / sum
       delta = a1 / a2
@@ -1812,7 +1630,7 @@ c     write(*,*)'delta = ',delta
       do 70 i = 1, layer_nconstituents(ibnd)
         z2 = layer_nzconstituents(ibnd,i)
         a2 = a2t(layer_nzconstituents(ibnd,i))
-        wi = layer_relconstituents(ibnd,i)
+        wi = layer_nrelconstituents(ibnd,i)
         z2eff = z2eff + wi * z2
         a2eff = a2eff + wi * a2
         sum = sum + wi
@@ -1953,8 +1771,8 @@ cxpb   in mixed materials scenarios, the layer_ arrays may vary over time
       sum = 0.0_R8
       do i = 1, layer_nconstituents(ibnd)
         a2 = a2t(layer_nzconstituents(ibnd,i))
-        a2eff = a2eff + layer_relconstituents(ibnd,i) * a2
-        sum = sum + layer_relconstituents(ibnd,i)
+        a2eff = a2eff + layer_nrelconstituents(ibnd,i) * a2
+        sum = sum + layer_nrelconstituents(ibnd,i)
       enddo
       a2 = a2eff / sum
       delta = a1 / a2
@@ -1978,7 +1796,7 @@ c     write(*,*)'delta = ',delta
       do 70 i = 1, layer_nconstituents(ibnd)
         z2 = layer_nzconstituents(ibnd,i)
         a2 = a2t(layer_nzconstituents(ibnd,i))
-        wi = layer_relconstituents(ibnd,i)
+        wi = layer_nrelconstituents(ibnd,i)
         z2eff = z2eff + wi * z2
         a2eff = a2eff + wi * a2
         sum = sum + wi

@@ -27,7 +27,6 @@ cxpb  Namelist data
      *  backplate_temp(:),
      *  plate_thickness(:),
      *  plate_time_factor(:),
-     *  backplate_conductance(:),
      *  coating_thickness(:),
      *  deposition(:,:),
      *  monolayer_deposition(:,:),
@@ -69,7 +68,6 @@ cxpb Data file material properties
      *  backplate_temp(nwall),
      *  plate_thickness(nwall),
      *  plate_time_factor(nwall),
-     *  backplate_conductance(nwall),
      *  coating_thickness(nwall),
      *  deposition(nwall,ntrack),
      *  monolayer_deposition(nwall,ntrack),
@@ -100,10 +98,7 @@ cxpb Data file material properties
 #endif
 
       integer, allocatable, save :: imapw(:),
-     *  imapreg(:), imapfc(:), wall_begin(:), wall_end(:)
-      integer, save :: xymap_tmp(-1:DEF_NXD,-1:DEF_NYD)
-c Wall element of each guard cell, 0 for guard cells of the core
-      integer, allocatable, save :: cvwall(:)
+     *  imapreg(:), wall_begin(:), wall_end(:)
 
 cxpb Data file material properties
       character*32, allocatable, save :: surface_long_name(:)
@@ -190,7 +185,7 @@ cxpb Data file material properties
      *  layer_relconstituents, layer_nrelconstituents,
      *  layer_thermal_contact,
      *  coating_thickness, coating_material_name,
-     *  layer_alloys, inertial_cooling, backplate_conductance
+     *  layer_alloys, inertial_cooling
 
 cxpb Mapping arrays:
 cxpb A wall element numbered iwall can be found in the B2 grid at the position
@@ -214,6 +209,8 @@ cxpb element: xymap(ix,iy)
       call subini('b2mod_wall_init')
 cxpb  Geometric information
 #ifdef ALLOCATE_AND_NAMELIST
+      allocate(imapx(nwall), imapy(nwall))
+      allocate(plate_area(nwall))
       allocate(xymap(-1:nx,-1:ny))
 #else
       errdim=.false.
@@ -228,28 +225,15 @@ cxpb  Geometric information
       call xertst (.not.errdim, 'faulty def_nxd, def_nyd')
 #endif
 
-      call alloc_b2mod_wall_elements(4*(2*max(nncut,1)+1))
-
-      call subend()
-      return
-      end subroutine alloc_b2mod_wall_init
-
-      subroutine alloc_b2mod_wall_elements(nsegd)
-      implicit none
-      integer nsegd
-
-      nwall_segments=nsegd
-#ifdef ALLOCATE_AND_NAMELIST
-      allocate(imapx(nwall), imapy(nwall))
-      allocate(plate_area(nwall))
-#endif
-      allocate(imapw(nwall), imapreg(nwall), imapfc(nwall),
+      nwall_segments=4*(2*max(nncut,1)+1)
+      allocate(imapw(nwall), imapreg(nwall),
      *  wall_begin(nwall_segments), wall_end(nwall_segments))
       allocate(r1(nwall), r2(nwall), z1(nwall), z2(nwall))
       allocate(itrack_0(nwall))
 
+      call subend()
       return
-      end subroutine alloc_b2mod_wall_elements
+      end subroutine alloc_b2mod_wall_init
 
       subroutine alloc_b2mod_wall(ns)
       implicit none
@@ -275,7 +259,6 @@ cxpb  Namelist data
      *  backplate_temp(nwall),
      *  plate_thickness(nwall),
      *  plate_time_factor(nwall),
-     *  backplate_conductance(nwall),
      *  coating_thickness(nwall),
      *  deposition(nwall,ntrack),
      *  monolayer_deposition(nwall,ntrack),
@@ -364,9 +347,6 @@ cxpb Data file material properties
       plate_thickness = 0.0_R8
       coating_thickness = 0.0_R8
       plate_time_factor = 0.0_R8
-c     Contact conductance of the back: negative for the default of
-c     cond_coef (active or inertial cooling), zero for an insulated back
-      backplate_conductance = -1.0_R8
       surface_material_name = ' '
       coating_material_name = ' '
       bulk_material_name = ' '
@@ -398,12 +378,11 @@ c     cond_coef (active or inertial cooling), zero for an insulated back
 #ifdef ALLOCATE_AND_NAMELIST
       deallocate(imapx, imapy)
       deallocate(plate_area)
-      if(allocated(xymap)) deallocate(xymap)
+      deallocate(xymap)
 #endif
-      deallocate(imapw, imapreg, imapfc, wall_begin, wall_end)
+      deallocate(imapw, imapreg, wall_begin, wall_end)
       deallocate(r1, r2, z1, z2)
       deallocate(itrack_0)
-      if(allocated(cvwall)) deallocate(cvwall)
 
       return
       end subroutine dealloc_b2mod_wall_init
@@ -424,7 +403,6 @@ c     cond_coef (active or inertial cooling), zero for an insulated back
      *  backplate_temp,
      *  plate_thickness,
      *  plate_time_factor,
-     *  backplate_conductance,
      *  coating_thickness,
      *  deposition,
      *  monolayer_deposition,
@@ -736,10 +714,6 @@ cxpb For backward compatibility, NRELCONSTITUENTS --> RELCONSTITUENTS
      .      plate_time_factor(ibnd).ne.0.0_R8)
      .   write(nwrite,'(a18,i4,a2,1es15.8,a1)')
      .     'PLATE_TIME_FACTOR(',ibnd,')=',plate_time_factor(ibnd),','
-        if (backplate_conductance(ibnd).ge.0.0_R8)
-     .   write(nwrite,'(a22,i4,a2,1es15.8,a1)')
-     .     'BACKPLATE_CONDUCTANCE(',ibnd,')=',
-     .     backplate_conductance(ibnd),','
       end do
       if (plate_model.ge.1) then
 cxpb  Use explicit writing of non-default elements only
@@ -1155,7 +1129,7 @@ cxpb Normalise surface constituents
           endif
           filename='Surface_properties/'//trim(layer_alloys(ifile))
           if(open_file(99,filename,
-     .       'data.local|modules/B2.5/Database')) then
+     .       'data.local|imodules/B2.5/Database')) then
             read(99,*) adum
             read(99,*) alloy_nconstituents(ifile)
             read(99,*) alloy_nzconstituents
