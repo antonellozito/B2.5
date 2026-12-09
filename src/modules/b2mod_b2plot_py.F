@@ -16,19 +16,6 @@ c Channel opened by gopks of the NCAR replacement (closed by gclks)
       integer, save :: gnbuf = 0, gop = 0
       integer, save :: b2py_tag_kind = 0, b2py_tag_index = 0
       real (kind=R8), save :: b2py_tag_value = 0.0_R8
-c Movie files (movie_frames.F): netCDF ids, frame counts and
-c running sums of frames and of their squares, a full sum after
-c mvf_maxupd updates; file 3 is b2tallies.nc (volume regions)
-      integer, parameter :: mvf_nslot = 4, mvf_maxupd = 200
-      type mvf_slot
-        character*64 :: name = ' '
-        integer :: ifile = 0, lo = 1, hi = 0, nupd = 0, used = 0
-        real (kind=R8), allocatable :: s(:,:), s2(:,:)
-      end type mvf_slot
-      logical, save :: mvf_opened = .false.
-      integer, save :: mvf_ncid(3) = -1, mvf_nt(3) = 0
-      integer, save :: mvf_clock = 0
-      type (mvf_slot), save :: mvf_c(mvf_nslot)
 
       contains
 
@@ -100,8 +87,6 @@ c HELLO
 c Send BYE and close the FIFO
       subroutine b2py_shutdown
       implicit none
-      external mvf_close
-      call mvf_close
       if (.not.b2py_active) return
       call b2py_begin(4)
       call b2py_end
