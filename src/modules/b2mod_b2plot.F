@@ -66,7 +66,6 @@
      *  wall_flux(:,:),
      *  wall_area(:),
      *  incident_energy(:,:),
-     *  implant_depth(:,:),
      *  wall_heatflux(:),
      *  wall_temp(:),
      *  target_stack(:,:,:)
@@ -76,10 +75,6 @@
 
       integer wklng
       parameter (wklng=10)
-c     least number of columns of the wall stack (the positions along a
-c     tile of the wall heat labels)
-      integer nwcol
-      parameter (nwcol=65)
 
 #ifndef PSR
       character*40, allocatable, save ::
@@ -103,8 +98,7 @@ c     tile of the wall heat labels)
       character*40, save ::
      *  textplel2(0:DEF_NPLS,0:DEF_NPLS),
      *  textwk(0:(DEF_NSD+1)*(DEF_NSD+1),wklng),
-     *  textwwk(0:max(DEF_NSD-1+DEF_NATM+DEF_NMOL+DEF_NION,nwcol-1),
-     *  wklng)
+     *  textwwk(0:DEF_NSD-1+DEF_NATM+DEF_NMOL+DEF_NION,wklng)
       character*19, save ::
      *  textpl(0:DEF_NPLS-1),
      *  textplel(0:DEF_NPLS),
@@ -137,13 +131,6 @@ cank 960511
       integer, save ::
      *  nlimi,nstsi,natmi,nmoli,nioni,nphoti,nlim1,nsts1
 cank
-c EIRENE wall (eirene_wall.F): the strata of fort.44, the number of
-c elements and, for each, its resolved segment of fort.44 and its EIRENE
-c surface (zero when it has none), and the element of each additional
-c surface (additional surfaces with the same ends share one element);
-c the stratum of the next EIRENE wall quantity (wstrat, zero: all)
-      integer, save :: nstrai_eir = 1, n_ewall = 0, ew_stratum = 0
-      integer, allocatable, save :: ew_res(:), ew_srf(:), ew_add(:)
       integer, save ::
      *  mcol,scol,vcol,ocol,ecol,fcol,acol,zcol,y_transform_l,
      *  dcol,wcol,tcol,hcol,gcol,bcol,xcol,lfsz,expsymbol
@@ -256,8 +243,7 @@ c     top as scratch
       allocate(textwl(0:nsd-1+natmd+nmold+niond))
       allocate(textwk(0:nsw,wklngd))
       allocate(textewk(0:max(1,natmd,nmold,niond)-1,wklngd))
-      allocate(textwwk(0:max(nsd-1+natmd+nmold+niond,nwcol-1),
-     .  wklngd))
+      allocate(textwwk(0:nsd-1+natmd+nmold+niond,wklngd))
       allocate(textbl(0:0))
       allocate(textni(0:1))
       allocate(textcomponents(0:3))
@@ -316,13 +302,11 @@ c     top as scratch
       allocate(wwrk_hlp(1:nwall))
       allocate(twrk_hlp(1:nwall*ndepth))
       allocate(indt_hlp(1:nwall*ndepth))
-      allocate(wall_stack(1:nwall,0:max(nsd-1+natmd+nmold+niond,
-     1  nwcol-1),1:wklngd+1))
+      allocate(wall_stack(1:nwall,0:nsd-1+natmd+nmold+niond,
+     1  1:wklngd+1))
       allocate(wall_flux(1:nwall,0:nsd-1+natmd+nmold+niond))
       allocate(wall_area(1:nwall))
       allocate(incident_energy(1:nwall,0:nsd-1+natmd+nmold+niond))
-      allocate(implant_depth(1:nwall,0:nsd-1))
-      implant_depth = 0.0_R8
       allocate(wall_heatflux(1:nwall))
       allocate(wall_temp(1:nwall))
       allocate(targetx(1:nwall,2))
@@ -423,7 +407,6 @@ c     top as scratch
       deallocate(wall_flux)
       deallocate(wall_area)
       deallocate(incident_energy)
-      if (allocated(implant_depth)) deallocate(implant_depth)
       deallocate(wall_heatflux)
       deallocate(wall_temp)
       deallocate(targetx)
