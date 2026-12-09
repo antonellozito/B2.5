@@ -4,7 +4,7 @@
 
       integer nlabels,nfns,nsparameters,nconstants
       integer nwlabels,nelabels,nwfns,ntrgfns
-      parameter(nlabels=526,nfns=242,nsparameters=35,nelabels=51,
+      parameter(nlabels=526,nfns=230,nsparameters=35,nelabels=51,
      *     nconstants=10,nefns=50,nwfns=64,nwlabels=186,ntrgfns=89)
 
       integer, save ::
@@ -915,16 +915,13 @@
      8 'sprt' , 'list' , 'acol' , 'dcol'   , 'wcol'  ,
      9 'tcol' , 'lfsz' , 'zwid' , 'psxperp', 'expl'  ,
      * 'exps' , 'mdims', 'itoe' , 'rtoe'   , 'stoe'  /
-      data fns(201:242) /
+      data fns(201:230) /
      1 'trigmesh', 'earox', 'earoy', 'earow', 'nice' ,
      2 'glsz' , 'mpsi' , 'fpsi' , 'rpsi'   , 'etal'  ,
      3 'fcol' , 'bold' , 'rmaj' , 'f.imp'  , 'f.omp' ,
      4 'f.t'  , 'sumft', 't_xy' , 'icse'   , 'fteq'  ,
-     5 'sync' , 'help' , 'dflt' , 'guigeom', 'guifield',
-     6 'guiefld', 'guivect', 'guievect', 'guiclv', 'guieclv',
-     7 'guimvinf', 'mvframe', 'mvframev', 'mvfrstd', 'guiwfld',
-     8 'samju', 'npec', 'chmf', 'mvfrstep',
-     9 'guifgeom', 'guiface', 'guitface' /
+     5 'sync' , 'help' , 'dflt' , 'mvframe', 'mvframev',
+     6 'mvfrstd', 'samju', 'npec', 'chmf'  , 'mvfrstep' /
       data wlabels(1:97) /
      1 'wallarea', 'ei'      , 'wallflux', 'wallhflx', 'r1'      ,
      2 'r2'      , 'z1'      , 'z2'      , 'walltemp', 'plathick',

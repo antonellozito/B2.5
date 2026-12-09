@@ -28,48 +28,17 @@ c mvf_maxupd updates; file 3 is b2tallies.nc (volume regions)
       logical, save :: mvf_opened = .false.
       integer, save :: mvf_ncid(3) = -1, mvf_nt(3) = 0
       integer, save :: mvf_clock = 0
-      character*256, save :: mvf_path(3) = ' '
       type (mvf_slot), save :: mvf_c(mvf_nslot)
 
       contains
 
-c Open the FIFO and send HELLO and RUNINFO (inactive if not set)
-      subroutine b2py_startup(nCv,nCi,nFc,nVx,iscl,nx,ny,ns,natm,nmol,
-     . nion,ntrii,nbnd,with_eirene,time,label,nsp,species)
+c Open the FIFO and send HELLO (inactive if not set)
+      subroutine b2py_startup
       implicit none
-      integer, intent(in) :: nCv,nCi,nFc,nVx,iscl,nx,ny,ns,natm,nmol,
-     . nion,ntrii,nbnd,with_eirene,nsp
-      real (kind=R8), intent(in) :: time
-      character*(*), intent(in) :: label, species(*)
-      integer i
 
       if (.not.b2py_active) call b2py_open('b2plot')
       if (.not.b2py_active) return
       b2py_by_gks = .false.
-c RUNINFO
-      call b2py_begin(2)
-      call b2py_put_i4(nCv)
-      call b2py_put_i4(nCi)
-      call b2py_put_i4(nFc)
-      call b2py_put_i4(nVx)
-      call b2py_put_i4(iscl)
-      call b2py_put_i4(nx)
-      call b2py_put_i4(ny)
-      call b2py_put_i4(ns)
-      call b2py_put_i4(natm)
-      call b2py_put_i4(nmol)
-      call b2py_put_i4(nion)
-      call b2py_put_i4(ntrii)
-      call b2py_put_i4(nbnd)
-      call b2py_put_i4(with_eirene)
-      call b2py_put_r8(time)
-      call b2py_put_str(label)
-      call b2py_put_i4(nsp)
-      do i = 1, nsp
-        call b2py_put_str(species(i))
-      end do
-      call b2py_end
-      call b2py_flush
       return
       end subroutine b2py_startup
 
@@ -328,28 +297,6 @@ c Handshake at the end of a command batch
       call b2py_flush
       return
       end subroutine b2py_sync
-
-c Start and end of an overlay drawn by a b2plot routine (role 1 device
-c structure, 2 separatrices, 3 grid boundary); the lines come between
-      subroutine gui_overlay_begin(role,name)
-      implicit none
-      integer, intent(in) :: role
-      character*(*), intent(in) :: name
-      if (.not.b2py_active) return
-      call b2py_begin(71)
-      call b2py_put_i4(role)
-      call b2py_put_str(name)
-      call b2py_end
-      return
-      end subroutine gui_overlay_begin
-
-      subroutine gui_overlay_end
-      implicit none
-      if (.not.b2py_active) return
-      call b2py_begin(72)
-      call b2py_end
-      return
-      end subroutine gui_overlay_end
 
 c Page and panel description, sent by init_page
       subroutine b2py_page_meta(title,linlog,physical,aspect,colorbar)
