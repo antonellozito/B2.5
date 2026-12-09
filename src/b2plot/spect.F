@@ -3030,10 +3030,7 @@ C-----------------------------------------------------------------------
       RETURN
       END FUNCTION I4EIZ0
 
-c Emissivity of the lines of species is within idwl of iwl (A); mode 1
-c gives the excitation, mode 2 the recombination photon emission
-c coefficient (PEC, m^3/s) of these lines instead
-      subroutine CalculateEmissivity(is,iwl,idwl,mode)
+      subroutine CalculateEmissivity(is,iwl,idwl)
       use b2mod_types
       use b2mod_elements
       use b2mod_constants
@@ -3045,7 +3042,7 @@ c coefficient (PEC, m^3/s) of these lines instead
       real (kind=R8) ::
      *   wl,dwl
       integer iCv,is
-      integer ic,nc,nz,iwl,idwl,mode,ip
+      integer ic,nc,nz,iwl,idwl
 #     include "emissivity.dimensions"
       integer, allocatable, save :: iae(:),iar(:),iac(:)
       real (kind=R8) ::
@@ -3067,10 +3064,6 @@ c     initialising
       nc=nint(zn(is))
       wl=iwl*1.0_R8
       dwl=idwl*1.0_R8
-c     process of modes 1-3 (photons) and 4-6 (power, hc/lambda of each
-c     line): 1 excitation, 2 recombination, 3 charge exchange
-      ip=0
-      if (mode.gt.0) ip=mod(mode-1,3)+1
       nz=size(elements)
 c     the blocks selected (at most all of a file) and a zero after them
       nz=NSTORE+1
@@ -3095,20 +3088,6 @@ c  a standard database file may be present
      &                  extension,filename,mie,mir,mic,err)
           call GetIBSEL(wl,dwl,mie,mir,mic,nz,iae,iar,iac,err)
         end if
-c     charge exchange coefficient alone: without the recombination
-c     blocks, which share the density of the recombining stage; when
-c     the file list names no charge exchange metastable (nspe then
-c     takes none), the blocks of the unresolved data: total (+T), else
-c     the ground state of the recombining ion (+1)
-        if (ip.eq.3 .and. mic.eq.'  ') then
-          mic='+T'
-          call GetIBSEL(wl,dwl,mie,mir,mic,nz,iae,iar,iac,err)
-          if (iac(1).eq.0) then
-            mic='+1'
-            call GetIBSEL(wl,dwl,mie,mir,mic,nz,iae,iar,iac,err)
-          end if
-        end if
-        if (ip.eq.3) iar(1)=0
 c     the cells in blocks (SPEC interpolates a block at once)
         do i0=1,mpg%nCv,nblock
           n=min(nblock,mpg%nCv-i0+1)
@@ -3120,24 +3099,12 @@ c     the cells in blocks (SPEC interpolates a block at once)
             if (is+1.lt.state%ns) lNi1(k)=state%pl%na(iCv,is+1)/1.0e6_R8
             lNH(k)=NH(iCv)/1.0e6_R8
             lTe(k)=state%pl%te(iCv)/eV
-            if (ip.gt.0) then
-              lNi(k)=merge(1.0_R8,0.0_R8,ip.eq.1)
-              lNi1(k)=merge(1.0_R8,0.0_R8,ip.ge.2)
-              lNH(k)=merge(1.0_R8,0.0_R8,ip.eq.3)
-            end if
           enddo
           call GetEmissivity(nz,iae,iar,iac,
      &     lNe,lNi,lNi1,lNH,lTe,n,e,p)
           do k=1,n
             iCv=i0+k-1
-            if (mode.gt.3) e(k)=p(k)
-            if (ip.eq.3) then
-              ea(iCv)=e(k)*1.0e-6_R8
-            else if (ip.gt.0) then
-              ea(iCv)=e(k)/lNe(k)*1.0e-6_R8
-            else
-              ea(iCv)=e(k)/(4.0_R8*PI)*1.0e6_R8
-            end if
+            ea(iCv)=e(k)/(4.0_R8*PI)*1.0e6_R8
           enddo
         enddo
       endif
@@ -3145,26 +3112,13 @@ c     the cells in blocks (SPEC interpolates a block at once)
       write(hlp_frm,'(a,i2,a,i2,a)')
      & '(a,i',len_of_digits(iwl),',a,i',len_of_digits(idwl),',a)'
       write(textwvl,hlp_frm) '(',iwl,'\mS\d',idwl,' A)'
-      if (mode.eq.1) then
-        stmp='Excitation PEC '//trim(textwvl)//' in m^{3}/s'
-      else if (mode.eq.2) then
-        stmp='Recombination PEC '//trim(textwvl)//' in m^{3}/s'
-      else if (mode.eq.3) then
-        stmp='Charge exchange PEC '//trim(textwvl)//' in m^{3}/s'
-      else if (mode.eq.4) then
-        stmp='Excitation power coefficient '//trim(textwvl)//
-     &       ' in W m^{3}'
-      else if (mode.eq.5) then
-        stmp='Recombination power coefficient '//trim(textwvl)//
-     &       ' in W m^{3}'
-      else if (mode.eq.6) then
-        stmp='Charge exchange power coefficient '//trim(textwvl)//
-     &       ' in W m^{3}'
+      if(is.lt.state%ns) then
+        stmp='Emissivity '//trim(textwvl)//
+     &       ' in photons/(m^{3} sr s)'//textpl(is)
       else
         stmp='Emissivity '//trim(textwvl)//
      &       ' in photons/(m^{3} sr s)'
-      end if
-      if(is.lt.state%ns) stmp=trim(stmp)//textpl(is)
+      endif
       call customise_label(stmp,graphlabel(iwrk))
       deallocate(iae,iar,iac)
       return

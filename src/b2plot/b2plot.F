@@ -35,8 +35,6 @@ c 2002-09-11: logic revised
       use b2mod_neoclassical
       use b2mod_b2cmfs
       use b2mod_b2cmpa
-      use b2mod_b2cmrc
-     & , only : fix_recomb, zmax_recomb
       use b2mod_b2mrel
      & , only : alloc_b2mod_mrel, dealloc_b2mod_mrel
       use b2mod_b2zhco
@@ -154,7 +152,6 @@ c
       real (kind=R8), allocatable :: mach(:,:)
 #ifdef B25_EIRENE
       real (kind=R8), allocatable :: emach(:,:)
-      real (kind=R8), external :: eirene_brems
 #endif
       real (kind=R8), parameter :: eps = 1.0e-60_R8
 *   ..atomic mass unit (kg), for the EIRENE species masses
@@ -167,7 +164,6 @@ c
      *   balance(0:DEF_NATM-1)
       real (kind=R8) ::
      *   mass, vel, vth, press
-      real (kind=R8) :: qfix, qrest, qion, qrec
       integer ispecies(0:nsd_local-1), ismain, ismain0,
      *   boundary_namelist, neutrals_namelist,
      *   sput_frac_flag, use_eirene, geometryType
@@ -1749,86 +1745,6 @@ c
       goto 10
 
       contains
-c AMJUEL-type fit (file, section, reaction, type as for amju) at the
-c fields on top of the matrix stack (estack false, cells) or of the Eirene
-c stack (true, triangles): the temperature (eV) on top for one-variable
-c fits; for two-variable fits the density (m^-3: H.4 H.7 H.10 H.12) or
-c the energy (eV: H.3 H.6 H.9) on top and the temperature below. The
-c fields used (first column) are replaced by the result (0 where the
-c temperature is not positive).
-      subroutine amju_on_stack(estack,filnam,h123,reac,crc)
-      use b2mod_types
-      use b2mod_constants
-      use b2mod_b2plot
-      use b2us_data
-#ifdef B25_EIRENE
-      use eirmod_ctrig
-#endif
-      implicit none
-      logical, intent(in) :: estack
-      character filnam*8, h123*4, reac*9, crc*3
-      real (kind=R8), allocatable :: t(:), x(:), r(:)
-      logical, allocatable :: hot(:)
-      character*256 :: label
-      character*32 :: blank(1) = ' '
-      logical :: two, energy
-      integer :: n, nf, it, iw
-      external get_amjuel_data, copy, eirene_copy
-
-      two = any(h123.eq.(/'H.3 ','H.4 ','H.6 ','H.7 ','H.9 ','H.10',
-     . 'H.12'/))
-      energy = any(h123.eq.(/'H.3 ','H.6 ','H.9 '/))
-      nf = merge(2,1,two)
-      if (estack) then
-#ifdef B25_EIRENE
-        n = ntrii
-        it = iewrk
-#else
-        write(*,*) 'eamju: b2plot is compiled without Eirene'
-        return
-#endif
-      else
-        n = mpg%nCv
-        it = iwrk
-      end if
-      if (it.lt.nf) then
-        write(*,*) 'amju_on_stack: ',nf,' fields needed on the stack'
-        return
-      end if
-      allocate(t(n), x(n), r(n), hot(n))
-      do iw = 1, nf
-        if (estack) then
-          x = eirene_stack(1:n,0,it-iw+1)
-        else
-          x = work(1:n,0,it-iw+1)
-        end if
-        if (iw.eq.nf) t = x*qe
-        if (iw.eq.1.and.two) r = x
-      end do
-      x = 1.0e19_R8
-      if (two) x = r
-      if (energy) x = x*1.0e14_R8
-      hot = t.gt.0.0_R8
-      where (.not.hot) t = qe
-      call get_amjuel_data(filnam,h123,reac,crc,n,x,t,r)
-      where (.not.hot) r = 0.0_R8
-      label = trim(filnam)//' '//trim(h123)//' '//trim(reac)//' '//crc
-      if (estack) then
-#ifdef B25_EIRENE
-        iewrk = iewrk-nf
-        call eirene_copy(r,1.0_R8,1,blank)
-        eirene_label(iewrk) = label
-#endif
-      else
-        iwrk = iwrk-nf
-        call copy(r,1.0_R8,1,blank)
-        graphlabel(iwrk) = label
-      end if
-      deallocate(t, x, r, hot)
-      return
-      end subroutine amju_on_stack
-
-
 c Start-up plot settings, also restored by the dflt command
       subroutine set_plot_defaults
       call b2page(1,1)
@@ -1961,179 +1877,6 @@ c Zhdanov coefficients from b2trzh as in b2tral, outputs kept local
       return
 
       end subroutine zhdanov_coefficients
-
-c Classical (collisional) parallel transport coefficients of the plasma
-c state as B2.5 computes them in b2trcl (b2tqca, then b2tqce), without
-c the flux limiters: their poloidal projections (pitx**2) divided by the
-c squared pitch, the heat diffusivities divided by ne (electrons) or by
-c the sum of the ion densities (ions), the viscosity of each ion species
-c by its mass density, the thermo-electric coefficient per eV; zero
-c where the pitch is zero. The Coulomb logarithm the two routines set is
-c put back afterwards.
-      subroutine classical_parallel(what,out,nz)
-      character*(*), intent(in) :: what
-      integer, intent(in) :: nz
-      real (kind=R8), intent(out) :: out(mpg%nCv,0:nz-1)
-      real (kind=R8), allocatable :: vsc(:,:,:), hic(:,:), hcc(:,:),
-     &  sgc(:,:), alc(:,:), lnl(:)
-      real (kind=R8) :: p2, ni
-      integer iCv, is
-      external b2tqca, b2tqce
-
-      allocate(vsc(mpg%nCv,0:1,0:ns-1), hic(mpg%nCv,0:1),
-     &  hcc(mpg%nCv,0:1), sgc(mpg%nCv,0:1), alc(mpg%nCv,0:1),
-     &  lnl(mpg%nCv))
-      lnl = state%dv%lnlam
-      call b2tqca (mpg%nCv, ns, switch, geo, state%pl, state%dv,
-     &  state%rt, state_ext, vsc, hic)
-      call b2tqce (mpg%nCv, switch, geo, mpg, state%pl, state%dv,
-     &  hcc, sgc, alc)
-      state%dv%lnlam = lnl
-      out = 0.0_R8
-      do iCv = 1, mpg%nCv
-        p2 = (geo%cvBb(iCv,0)/geo%cvBb(iCv,3))**2
-        if (p2.le.0.0_R8) cycle
-        select case (what)
-        case ('kpe')
-          if (state%dv%ne(iCv).gt.0.0_R8)
-     &     out(iCv,0) = hcc(iCv,0)/p2/state%dv%ne(iCv)
-        case ('kpi')
-          ni = 0.0_R8
-          do is = 0, ns-1
-            if (.not.is_neutral(is)) ni = ni + state%pl%na(iCv,is)
-          enddo
-          if (ni.gt.0.0_R8) out(iCv,0) = hic(iCv,0)/p2/ni
-        case ('sigpar')
-          out(iCv,0) = sgc(iCv,0)/p2
-        case ('alfpar')
-          out(iCv,0) = alc(iCv,0)/p2*ev
-        case ('vispar')
-          do is = 0, ns-1
-            if (.not.is_neutral(is) .and. state%pl%na(iCv,is).gt.0.0_R8)
-     &       out(iCv,is) = vsc(iCv,0,is)/p2/
-     &        (mp*am(is)*state%pl%na(iCv,is))
-          enddo
-        end select
-      enddo
-      deallocate(vsc, hic, hcc, sgc, alc, lnl)
-      return
-
-      end subroutine classical_parallel
-
-c Collision times of the plasma state as B2.5 defines them for its
-c classical transport coefficients, each with the Coulomb logarithm of
-c its routine: electrons on all ions (b2tqce, b2txnce), each ion species
-c on all ions (b2ttia, as b2tqca; zero for neutral species). The
-c electron-ion temperature equilibration time: 1.5*ne*(te-ti) divided by
-c the energy exchange rate density of b2npht, with the coefficient of
-c b2treq. The normalized collisionality q*R/((1-fc)**3*lambda) of the
-c neoclassical module (R the mean of the smallest and largest major
-c radius of the flux surface, as there) with the mean free paths
-c lambda = vth*tau of these times (vth = sqrt(t/m)), on closed flux
-c surfaces only (zero elsewhere). The ratios of the neoclassical module
-c with these times instead of its collision frequencies: of collision
-c frequency to gyro-frequency, 1/(omega*tau), and of radial to parallel
-c dynamics, (1-fc)**4*nustar*wb*R/(tau*min(lnn,ltt)**2*omega), with the
-c gyro-frequencies, banana widths and gradient lengths of the module.
-      subroutine collision_times(what,nz)
-      character*(*), intent(in) :: what
-      integer, intent(in) :: nz
-      real (kind=R8), allocatable :: lnl(:), tau(:,:), ceq(:), ne2m(:),
-     &  out(:,:)
-      real (kind=R8) :: t0, t1, ctaue, vt, rmin, rmax, rmaj, nu, lmin
-      integer iCv, iFt, is, i
-      external b2tlnl, b2ttia, b2xpnm, b2treq
-
-      allocate(lnl(mpg%nCv), tau(mpg%nCv,0:ns), ceq(mpg%nCv),
-     &  ne2m(mpg%nCv), out(mpg%nCv,0:ns))
-      out = 0.0_R8
-      tau = 0.0_R8
-      if (what.eq.'taueq') then
-        call b2xpnm (mpg%nCv, ns, state%rt%rz2, am, state%pl%na, ne2m)
-        call b2treq (mpg%nCv, switch, geo%cvVol, state%pl%te,
-     &    state%pl%ti, state%dv%ne, state%dv%ni, ne2m, lnl, state_ext,
-     &    ceq)
-        do iCv = 1, mpg%nCv
-          if (ceq(iCv)*state%dv%ni(iCv,0).gt.0.0_R8)
-     &     out(iCv,0) = 1.5_R8*state%pl%te(iCv)*sqrt(state%pl%te(iCv))*
-     &      geo%cvVol(iCv)/(ceq(iCv)*state%dv%ni(iCv,0))
-        enddo
-      else
-        call b2tlnl (mpg%nCv, switch, switch%icase_ee, state%pl%te,
-     &    state%pl%ti, state%dv%ne, lnl)
-        t1 = (4.0_R8*pi*eps0/qe)/qe
-        t0 = (3.0_R8/(4.0_R8*sqrt(2.0_R8*pi)))*t1*(t1*ev*sqrt(ev))
-        ctaue = t0*sqrt(me)
-        if (switch%b2tqce_model.eq.2) ctaue = 3.5e11_R8
-        do iCv = 1, mpg%nCv
-          t0 = state%pl%te(iCv)/ev
-          tau(iCv,ns) = (ctaue/lnl(iCv))*t0*sqrt(t0)/state%dv%ne2(iCv)
-        enddo
-        call b2tlnl (mpg%nCv, switch, switch%icase_ii, state%pl%te,
-     &    state%pl%ti, state%dv%ne, lnl)
-        call b2ttia (mpg%nCv, ns, state%pl%ti, state%rt%rz2,
-     &    state%dv%ne2, lnl, tau(:,0:ns-1))
-        select case (what)
-        case ('taue')
-          out(:,0) = tau(:,ns)
-        case ('taui')
-          out(:,0:ns-1) = tau(:,0:ns-1)
-        case ('deltabc')
-          if (first_neoclassical) call initialize_neoclassical(neo_ic)
-          do is = 0, ns
-            do iCv = 1, mpg%nCv
-              if (tau(iCv,is)*omega(iCv,is).gt.0.0_R8)
-     &         out(iCv,is) = 1.0_R8/(omega(iCv,is)*tau(iCv,is))
-            enddo
-          enddo
-        case ('nustarc', 'deltparc')
-          if (first_neoclassical) call initialize_neoclassical(neo_ic)
-          do iCv = 1, mpg%nCv
-            iFt = mpg%cvFt(iCv)
-            if (iFt.le.0) cycle
-            if (.not.mpg%cvOnClosedSurface(iCv)) cycle
-            if (fc_(iFt).ge.1.0_R8) cycle
-!           major radius of the flux surface as in neo_validity
-            rmin = geo%cvX(mpg%ftCv(mpg%ftCvP(iFt,1)))
-            rmax = rmin
-            do i = 2, mpg%ftCvP(iFt,2)
-              rmin = min(rmin, geo%cvX(mpg%ftCv(mpg%ftCvP(iFt,1)+i-1)))
-              rmax = max(rmax, geo%cvX(mpg%ftCv(mpg%ftCvP(iFt,1)+i-1)))
-            enddo
-            rmaj = 0.5_R8*(rmin+rmax)
-            do is = 0, ns
-              if (tau(iCv,is).le.0.0_R8) cycle
-              if (is.lt.ns) then
-                vt = sqrt(state%pl%ti(iCv)/(am(is)*mp))
-              else
-                vt = sqrt(state%pl%te(iCv)/me)
-              endif
-              nu = safetyfactor(iFt)*rmaj/
-     &          ((1.0_R8-fc_(iFt))**3*vt*tau(iCv,is))
-              if (what.eq.'nustarc') then
-                out(iCv,is) = nu
-              else
-                lmin = min(lnn(iCv,is), ltt(iCv,is))
-                if (lmin.ne.0.0_R8 .and. omega(iCv,is).gt.0.0_R8)
-     &           out(iCv,is) = (1.0_R8-fc_(iFt))**4*nu*wb(iCv,is)*
-     &            rmaj/(tau(iCv,is)*lmin**2*omega(iCv,is))
-              endif
-            enddo
-          enddo
-        end select
-      endif
-      if (what.eq.'taui') then
-        call copy(out,1.0_R8,nz,textpl)
-      else if (what.eq.'nustarc' .or. what.eq.'deltabc' .or.
-     &         what.eq.'deltparc') then
-        call copy(out,1.0_R8,nz,textplel)
-      else
-        call copy(out,1.0_R8,nz,textbl)
-      endif
-      deallocate(lnl, tau, ceq, ne2m, out)
-      return
-
-      end subroutine collision_times
 
       subroutine select_matrix
       integer i, j, is, ix, iy, ibc, iCv, iFc, iFt
@@ -2944,63 +2687,6 @@ c gyro-frequencies, banana widths and gradient lengths of the module.
           description='Bremsstrahlung radiation rate (W)'
           nz=ns
           call copy(state%srw%rqbrm,1.0_R8,nz,textpl)
-        case ('ebrm')
-!         bremsstrahlung per ion of each charged species as Eirene
-!         computes it (W): EIRENE_BREMS at the te Eirene gets
-!         (eirene_te_min, eirene_te_max), ne in cm^-3 and the charge;
-!         Eirene takes it out of the ADAS recombination power (PRB) of
-!         its bulk ions, as B2.5 radiates the bremsstrahlung
-          description='Bremsstrahlung per ion as Eirene computes it (W)'
-          nz=ns
-          mach(:,0:nz-1)=0.0_R8
-#ifdef B25_EIRENE
-          do is=0,ns-1
-            if (zamin(is).le.0.0_R8) cycle
-            do iCv=1,mpg%nCv
-              mach(iCv,is)=eirene_brems(max(min(state%pl%te(iCv)/ev,
-     &         switch%eir_te_max),switch%eir_te_min),
-     &         state%dv%ne(iCv)*1.0e-6_R8,zamin(is))
-            enddo
-          enddo
-#endif
-          call copy(mach,1.0_R8,nz,textpl)
-        case ('b2iz', 'b2rc')
-!         electron cooling (rqae) without line radiation and
-!         bremsstrahlung, split as in b2stel into ionisation and
-!         recombination energy, with the rates of the run
-          if (cval.eq.'b2iz') then
-            description='Ionisation energy (W)'
-          else
-            description='Recombination energy (W)'
-          endif
-          nz=ns
-          mach(:,0:nz-1)=0.0_R8
-          do is=0,ns-1
-            do iCv=1,mpg%nCi
-              if (mpg%cvReg(iCv).eq.0) cycle
-              qfix=0.0_R8
-              if (is.gt.0) then
-                if (lnext(is-1,is).and.fix_recomb.ne.0.and.
-     &              nint(zn(is)).le.zmax_recomb)
-     &           qfix=state%srw%rrana(iCv,is)*state%rt%rpi(iCv,is)*ev
-              endif
-              qrest=state%srw%rqahe(iCv,is)+qfix-
-     &         state%srw%rqrad(iCv,is)-state%srw%rqbrm(iCv,is)
-              qion=state%rtw%rqa(iCv,is)-state%rtw%rrd(iCv,is)-
-     &         state%rtw%rbr(iCv,is)
-              qrec=0.0_R8
-              if (state%rtw%rqr(iCv,is).gt.0.0_R8.and.
-     &            qion+state%rtw%rqr(iCv,is).gt.0.0_R8)
-     &         qrec=qrest*state%rtw%rqr(iCv,is)/
-     &          (qion+state%rtw%rqr(iCv,is))
-              if (cval.eq.'b2iz') then
-                mach(iCv,is)=qrest-qrec
-              else
-                mach(iCv,is)=qrec-qfix
-              endif
-            enddo
-          enddo
-          call copy(mach,1.0_R8,nz,textpl)
         case ('rsai')
           description='Ionisation ion energy losses (W) [rsahi]'
           nz=ns
@@ -3371,34 +3057,6 @@ c gyro-frequencies, banana widths and gradient lengths of the module.
           description='\Gx\R_{pe} (rad/s)'
           nz=1
           mach(:,0)=sqrt(state%dv%ne(:)*qe**2/me/eps0)
-          call copy(mach,1.0_R8,nz,textbl)
-        case ('wpi')
-          description='\Gx\R_{pi} (rad/s)'
-          nz=ns
-          do is=0,ns-1
-            if (is_neutral(is)) then
-              mach(:,is)=0.0_R8
-            else
-              mach(:,is)=sqrt(state%pl%na(:,is)*
-     &         (state%rt%rza(:,is)*qe)**2/(eps0*am(is)*mp))
-            end if
-          enddo
-          call copy(mach,1.0_R8,nz,textpl)
-        case ('ldebye')
-          description='Debye length (m)'
-          nz=1
-          mach(:,0)=sqrt(eps0*state%pl%te(:)/(state%dv%ne(:)*qe**2))
-          call copy(mach,1.0_R8,nz,textbl)
-        case ('betae')
-          description='Electron plasma beta'
-          nz=1
-          mach(:,0)=2.0_R8*mu0*state%dv%ne(:)*state%pl%te(:)/
-     &     geo%cvBb(:,3)**2
-          call copy(mach,1.0_R8,nz,textbl)
-        case ('beta')
-          description='Plasma beta'
-          nz=1
-          mach(:,0)=2.0_R8*mu0*pz(:)/geo%cvBb(:,3)**2
           call copy(mach,1.0_R8,nz,textbl)
         case ('wce')
           description='\Gx\R_{ce} (rad/s)'
@@ -4843,60 +4501,6 @@ c     assumes that bb is OK for 1d cases
           nz=1
           mach(:,0)=state%co%dkt0(:)
           call copy(mach,1.0_R8,nz,textbl)
-        case ('kpe', 'kpi', 'sigpar', 'alfpar', 'vispar')
-!         classical (collisional) parallel transport coefficients of the
-!         plasma state, without flux limiters (classical_parallel)
-          nz=1
-          if (cval.eq.'vispar') nz=ns
-          call classical_parallel(cval,mach(:,0:nz-1),nz)
-          select case (cval)
-          case ('kpe')
-            description=
-     .       'Parallel electron heat diffusivity (m^{2}.s^{-1})'
-          case ('kpi')
-            description='Parallel ion heat diffusivity (m^{2}.s^{-1})'
-          case ('sigpar')
-            description='Parallel electrical conductivity (mho.m^{-1})'
-          case ('alfpar')
-            description=
-     .       'Parallel thermo-electric coefficient (A.m^{-1}.eV^{-1})'
-          case ('vispar')
-            description='Parallel viscosity (m^{2}.s^{-1})'
-          end select
-          if (nz.eq.1) then
-            call copy(mach,1.0_R8,nz,textbl)
-          else
-            call copy(mach,1.0_R8,nz,textpl)
-          endif
-        case ('taue', 'taui', 'taueq', 'nustarc', 'deltabc',
-     &        'deltparc')
-!         collision times and normalized collisionality with the
-!         definitions of the classical transport (collision_times)
-          nz=1
-          if (cval.eq.'taui') nz=ns
-          if (cval.eq.'nustarc' .or. cval.eq.'deltabc' .or.
-     &        cval.eq.'deltparc') nz=ns+1
-          call collision_times(cval,nz)
-          select case (cval)
-          case ('taue')
-            description='Electron collision time (electron-ion) (s)'
-          case ('taui')
-            description='Ion collision time (ion-ion) (s)'
-          case ('taueq')
-            description=
-     .       'Electron-ion temperature equilibration time (s)'
-          case ('nustarc')
-            description=
-     .       'Normalized collisionality from the collision times'
-          case ('deltabc')
-            description=
-     .       'Collision to gyro-frequency ratio from the ' //
-     .       'collision times'
-          case ('deltparc')
-            description=
-     .       'Radial to parallel dynamics ratio from the ' //
-     .       'collision times'
-          end select
         case ('dzt')
           description=
      .     'E\mU\dB turbulent enstrophy diffusivity (m^{2}.s^{-1})'
@@ -5008,20 +4612,6 @@ c     assumes that bb is OK for 1d cases
           nz=1
           call intcell(mpg%nFc,mpg%nCv,mpg,mpg%intcellR,
      *      state%dv%vedia(1,1),mach)
-          call copy(mach,1.0_R8,nz,textbl)
-        case ('wedia.x')
-          description='pol comp of the total ' //
-     *     'electron diamagnetic velocity [wedia.x] (m.s^{-1})'
-          nz=1
-          call intcell(mpg%nFc,mpg%nCv,mpg,mpg%intcellP,
-     *      state%dv%wedia(1,0),mach)
-          call copy(mach,1.0_R8,nz,textbl)
-        case ('wedia.y')
-          description='rad comp of the total ' //
-     *     'electron diamagnetic velocity [wedia.y] (m.s^{-1})'
-          nz=1
-          call intcell(mpg%nFc,mpg%nCv,mpg,mpg%intcellR,
-     *      state%dv%wedia(1,1),mach)
           call copy(mach,1.0_R8,nz,textbl)
         case ('veexb.x')
           description='pol comp of the ' //
@@ -7743,9 +7333,7 @@ c
       end subroutine select_parameters
 
       subroutine select_command
-      integer i,is,ix,iy,iCv,iCv1,iCv2,ios,ncol
-      real(kind=R8), allocatable :: cvdat(:,:)
-      character*40, allocatable :: cvtxt(:)
+      integer i,is,ix,iy,iCv,iCv1,iCv2
 #ifdef WG_TODO
       integer in,ixr,iyt
       real(kind=R8) :: b0r0
@@ -7861,17 +7449,6 @@ c
         case('chmp')     ! plots a contour plot of the chord contribution to the mesh element
           if(bad_args(stack_req)) return
           call map_chords(spop(sstack,isstack))
-        case('chmf')     ! contribution of a chord to the cells
-          stack_req=(/2,0,0,0,0,0,0/)
-          if(bad_args(stack_req)) return
-          call chord_weights(istack(iistack-1),istack(iistack),.false.,
-     .     mpg%nCv,mach(:,0))
-          nz=1
-          call copy(mach,1.0_R8,nz,textbl)
-          write(graphlabel(iwrk),'(a,i0,a,i0)')
-     .     'Contribution of chord ',istack(iistack),' of set ',
-     .     istack(iistack-1)
-          call pop_stack(stack_req)
         case('cam')      ! camera plot
           if(bad_args(stack_req)) return
           call process_camera(spop(sstack,isstack))
@@ -8188,34 +7765,6 @@ cdpc still in testing phase
           write(99,'(a60)') 'output from b2pl.exe'
           close(99)
 #endif
-        case('csaw')     ! reads external data onto the matrix stack:
-!                          ncol values per cell, a line per cell iCv
-          stack_req=(/1,0,1,0,0,0,0/)
-          if(bad_args(stack_req)) return
-          arg=spop(sstack,isstack)
-          ncol=ipop(istack,iistack)
-          if(ncol.lt.1 .or. ncol.gt.size(work,2)) then
-            write(*,*) 'csaw: number of columns out of range:',ncol
-            return
-          endif
-          allocate(cvdat(mpg%nCv,0:ncol-1), cvtxt(0:ncol-1))
-          open(99,file=trim(arg),status='old',action='read',iostat=ios)
-          if(ios.eq.0) then
-            do iCv=1,mpg%nCv
-              read(99,*,iostat=ios) cvdat(iCv,0:ncol-1)
-              if(ios.ne.0) exit
-            enddo
-            close(99)
-          endif
-          if(ios.ne.0) then
-            write(*,*) 'csaw: cannot read ',mpg%nCv,' lines of ',ncol,
-     1        ' values from ',trim(arg)
-          else
-            cvtxt=' '
-            call copy(cvdat,1.0_R8,ncol,cvtxt)
-            graphlabel(iwrk)=arg
-          endif
-          deallocate(cvdat, cvtxt)
         case('expf')     ! add experimental data to plot
           if(bad_args(stack_req)) return
           expfile=spop(sstack,isstack)
@@ -8367,22 +7916,6 @@ cdpc still in testing phase
           ndim(2,iwrk)=nz
           graphlabel(iwrk)=
      1     trim(filnam)//' '//trim(h123)//' '//trim(reac)//' '//crc
-        case('samju')    ! amju at the temperature (and n or E) on the stack
-          stack_req=(/0,0,4,1,0,0,0/)
-          if(bad_args(stack_req)) return
-          stmp = spop(sstack,isstack)
-          call strip_spaces(stmp)
-          call strcopy(3,256,crc,stmp)
-          stmp = spop(sstack,isstack)
-          call strip_spaces(stmp)
-          call strcopy(9,256,reac,stmp)
-          stmp = spop(sstack,isstack)
-          call strip_spaces(stmp)
-          call strcopy(4,256,h123,stmp)
-          stmp = spop(sstack,isstack)
-          call strip_spaces(stmp)
-          call strcopy(8,256,filnam,stmp)
-          call amju_on_stack(.false.,filnam,h123,reac,crc)
         case('adas')     ! accesses ADAS atomic physics data
           stack_req=(/0,0,1,0,0,0,0/)
           if(bad_args(stack_req)) return
@@ -8922,69 +8455,6 @@ cdpc still in testing phase
           description='PVY'
           nz=1
           call eirene_coarse_copy(pvy,1.0_R8,mpg%nCv,nz,textbl)
-        case('tempa')
-          description='Atoms temperature (eV)'
-          call eirene_neutral_label(1,natmi,pdena,edena,nmassa,textan)
-        case('presa')
-          description='Atoms pressure (Pa)'
-          call eirene_neutral_label(2,natmi,pdena,edena,nmassa,textan)
-        case('fxdena')
-          description=
-     .     'Atoms Cartesian X-particle flux density (m^{-2}.s^{-1})'
-          call eirene_neutral_label(3,natmi,pdena,vxdena,nmassa,
-     .     textan)
-        case('fydena')
-          description=
-     .     'Atoms Cartesian Y-particle flux density (m^{-2}.s^{-1})'
-          call eirene_neutral_label(3,natmi,pdena,vydena,nmassa,
-     .     textan)
-        case('fzdena')
-          description=
-     .     'Atoms Cartesian Z-particle flux density (m^{-2}.s^{-1})'
-          call eirene_neutral_label(3,natmi,pdena,vzdena,nmassa,
-     .     textan)
-        case('tempm')
-          description='Molecules temperature (eV)'
-          call eirene_neutral_label(1,nmoli,pdenm,edenm,nmassm,textmn)
-        case('presm')
-          description='Molecules pressure (Pa)'
-          call eirene_neutral_label(2,nmoli,pdenm,edenm,nmassm,textmn)
-        case('fxdenm')
-          description=
-     .     'Molecules Cartesian X-particle flux density (m^{-2}.s^{-1})'
-          call eirene_neutral_label(3,nmoli,pdenm,vxdenm,nmassm,
-     .     textmn)
-        case('fydenm')
-          description=
-     .     'Molecules Cartesian Y-particle flux density (m^{-2}.s^{-1})'
-          call eirene_neutral_label(3,nmoli,pdenm,vydenm,nmassm,
-     .     textmn)
-        case('fzdenm')
-          description=
-     .     'Molecules Cartesian Z-particle flux density (m^{-2}.s^{-1})'
-          call eirene_neutral_label(3,nmoli,pdenm,vzdenm,nmassm,
-     .     textmn)
-        case('tempi')
-          description='Test ions temperature (eV)'
-          call eirene_neutral_label(1,nioni,pdeni,edeni,nmassi,textin)
-        case('presi')
-          description='Test ions pressure (Pa)'
-          call eirene_neutral_label(2,nioni,pdeni,edeni,nmassi,textin)
-        case('fxdeni')
-          description=
-     .     'Test ions Cartesian X-particle flux density (m^{-2}.s^{-1})'
-          call eirene_neutral_label(3,nioni,pdeni,vxdeni,nmassi,
-     .     textin)
-        case('fydeni')
-          description=
-     .     'Test ions Cartesian Y-particle flux density (m^{-2}.s^{-1})'
-          call eirene_neutral_label(3,nioni,pdeni,vydeni,nmassi,
-     .     textin)
-        case('fzdeni')
-          description=
-     .     'Test ions Cartesian Z-particle flux density (m^{-2}.s^{-1})'
-          call eirene_neutral_label(3,nioni,pdeni,vzdeni,nmassi,
-     .     textin)
         case('tindex')
           description='Triangle index'
           nz=1
@@ -9005,42 +8475,6 @@ cdpc still in testing phase
       return
 #endif
       end subroutine select_eirene_stack
-
-#ifdef B25_EIRENE
-      subroutine eirene_neutral_label(what,n,pden,eden,nmass,text)
-*     temperature 2/3 eden/pden (what 1, eV), pressure 2/3 eden e
-*     (what 2, Pa) or particle flux density eden/(nmass amu) (what 3,
-*     eden then a momentum density) of the n EIRENE atoms, molecules or
-*     test ions on the triangles, from the fort.46 arrays (pden in
-*     cm^-3, energy density in eV.cm^-3, momentum in g.cm^-2.s^-1)
-      integer what, n, nmass(*)
-      real (kind=R8) :: pden(:,:), eden(:,:)
-      character*(*) text(0:*)
-      integer i, is
-      if (n.le.0) then
-        nz=1
-        emach(1,1:ntrii)=0.0_R8
-        call eirene_copy(emach(1:nz,1:ntrii),1.0_R8,nz,textbl)
-        return
-      end if
-      nz=n
-      do is = 1, n
-        do i = 1, ntrii
-          if (what.eq.1) then
-            emach(is,i)=0.0_R8
-            if (pden(is,i).gt.0.0_R8)
-     .        emach(is,i)=2.0_R8/3.0_R8*eden(is,i)/pden(is,i)
-          else if (what.eq.2) then
-            emach(is,i)=2.0_R8/3.0_R8*eden(is,i)*1.0e6_R8*qe
-          else
-            emach(is,i)=eden(is,i)*10.0_R8/(nmass(is)*amu)
-          end if
-        end do
-      end do
-      call eirene_copy(emach(1:nz,1:ntrii),1.0_R8,nz,text)
-      return
-      end subroutine eirene_neutral_label
-#endif
 
       subroutine select_eirene_command
 #ifdef B25_EIRENE
@@ -9764,22 +9198,6 @@ cdpc still in testing phase
             enddo
           enddo
           goto 4049
-        case('eamju')    ! samju at the Eirene fields on the stack
-          stack_req=(/0,0,4,0,1,0,0/)
-          if(bad_args(stack_req)) return
-          stmp = spop(sstack,isstack)
-          call strip_spaces(stmp)
-          call strcopy(3,256,crc,stmp)
-          stmp = spop(sstack,isstack)
-          call strip_spaces(stmp)
-          call strcopy(9,256,reac,stmp)
-          stmp = spop(sstack,isstack)
-          call strip_spaces(stmp)
-          call strcopy(4,256,h123,stmp)
-          stmp = spop(sstack,isstack)
-          call strip_spaces(stmp)
-          call strcopy(8,256,filnam,stmp)
-          call amju_on_stack(.true.,filnam,h123,reac,crc)
         case('etal')     ! read Eirene tally output file onto the Eirene stack
           stack_req=(/0,0,1,0,0,0,0/)
           if(bad_args(stack_req)) return
@@ -9846,19 +9264,6 @@ cdpc still in testing phase
           stack_req=(/0,0,1,0,1,0,0/)
           if(bad_args(stack_req)) return
           call map_eirene_chords(spop(sstack,isstack))
-        case('echmf')    ! contribution of a chord to the triangles
-          stack_req=(/2,0,0,0,0,0,0/)
-          if(bad_args(stack_req)) return
-#ifdef B25_EIRENE
-          call chord_weights(istack(iistack-1),istack(iistack),.true.,
-     .     ntrii,emach(1,1:ntrii))
-          nz=1
-          call eirene_copy(emach(1:nz,1:ntrii),1.0_R8,nz,textbl)
-          write(eirene_label(iewrk),'(a,i0,a,i0)')
-     .     'Contribution of chord ',istack(iistack),' of set ',
-     .     istack(iistack-1)
-#endif
-          call pop_stack(stack_req)
         case('ecam')     ! camera plot of Eirene stack data
           stack_req=(/0,0,1,0,1,0,0/)
           if(bad_args(stack_req)) return
@@ -13578,22 +12983,7 @@ c     Parameters on istack: <species number> <wavelength in A>
 c     <delta wavelength in A> nspe
           call CalculateEmissivity(istack(iistack-2),
      &     istack(iistack-1),
-     &     istack(iistack),0)
-          call pop_stack(stack_req)
-        case('npec')     ! photon emission or power coefficient of nspe lines
-c     Parameters on istack: <species number> <wavelength in A>
-c     <delta wavelength in A> <1 excitation, 2 recombination or
-c     3 charge exchange; 4-6 the same as power> npec
-          stack_req=(/4,0,0,0,0,0,0/)
-          if(bad_args(stack_req)) return
-          is1=istack(iistack-3)
-          if(0.gt.is1.or.is1.ge.ns.or.istack(iistack).lt.1.or.
-     &       istack(iistack).gt.6) then
-            write(*,*) 'Faulty parameters for npec!'
-            return
-          endif
-          call CalculateEmissivity(is1,istack(iistack-2),
-     &     istack(iistack-1),istack(iistack))
+     &     istack(iistack))
           call pop_stack(stack_req)
         case('spec')     ! old spectrometer
           call spect
