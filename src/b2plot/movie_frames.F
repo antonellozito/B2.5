@@ -1,8 +1,8 @@
 c Movie frame commands mvframe and mvframev (one frame or the mean of
-c frames on the stacks), mvfrstd (their standard deviation) and guimvinf
-c (file list for the GUI): variables of b2movies.nc (file 1, B2.5 cells
-c and faces), eirenemovies.nc (file 2, EIRENE tally cells) and
-c b2tallies.nc (file 3, volume regions painted on their cells)
+c frames on the stacks) and mvfrstd (their standard deviation):
+c variables of b2movies.nc (file 1, B2.5 cells and faces),
+c eirenemovies.nc (file 2, EIRENE tally cells) and b2tallies.nc (file 3,
+c volume regions painted on their cells)
 
 c Open the movie files found by find_file, once per session
       subroutine mvf_open
@@ -35,7 +35,6 @@ c Open the movie files found by find_file, once per session
           write(*,*) 'mvf_open: cannot open ',trim(fname)
           cycle
         end if
-        mvf_path(ifile) = fname
         iret = nf_inq_unlimdim(mvf_ncid(ifile),unlim)
         if (iret.eq.NF_NOERR.and.unlim.gt.0) iret =
      .   nf_inq_dimlen(mvf_ncid(ifile),unlim,mvf_nt(ifile))
@@ -147,68 +146,6 @@ c Text attribute of a movie variable (blank if missing)
 #endif
       return
       end subroutine mvf_text
-
-c Movie files, frame times and usable variables for the GUI (MOVIEINFO
-c per file, then MOVIEVAR per variable)
-      subroutine gui_send_movieinfo
-      use b2mod_types
-      use b2mod_b2plot_py
-      implicit none
-      real (kind=R8), allocatable :: times(:)
-      character*256 :: vname, dname, long, units
-      integer :: ifile, ncid, nt, nvars, varid, nuse, loc, n, ncol, nd
-#ifndef NO_CDF
-#     include <netcdf.inc>
-      integer :: iret
-#endif
-      external mvf_open, mvf_var, mvf_text
-
-      if (.not.b2py_active) return
-      call mvf_open
-      do ifile = 1, 3
-        ncid = mvf_ncid(ifile)
-        if (ncid.lt.0) cycle
-        nt = mvf_nt(ifile)
-        allocate(times(max(nt,1)))
-        times = 0.0_R8
-        nvars = 0
-#ifndef NO_CDF
-        iret = nf_inq_varid(ncid,'times',varid)
-        if (iret.eq.NF_NOERR.and.nt.gt.0) iret =
-     .   nf_get_vara_double(ncid,varid,(/1/),(/nt/),times)
-        iret = nf_inq_nvars(ncid,nvars)
-#endif
-        nuse = 0
-        do varid = 1, nvars
-          call mvf_var(ifile,varid,vname,loc,n,ncol,dname,nd)
-          if (loc.gt.0) nuse = nuse+1
-        end do
-        call b2py_begin(79)
-        call b2py_put_i4(ifile)
-        call b2py_put_str(mvf_path(ifile))
-        call b2py_put_i4(nt)
-        call b2py_put_r8v(nt,times)
-        call b2py_put_i4(nuse)
-        call b2py_end
-        do varid = 1, nvars
-          call mvf_var(ifile,varid,vname,loc,n,ncol,dname,nd)
-          if (loc.eq.0) cycle
-          call mvf_text(ncid,varid,'long_name',long)
-          call mvf_text(ncid,varid,'units',units)
-          call b2py_begin(80)
-          call b2py_put_i4(ifile)
-          call b2py_put_str(vname)
-          call b2py_put_str(long)
-          call b2py_put_str(units)
-          call b2py_put_i4(loc)
-          call b2py_put_i4(ncol)
-          call b2py_put_str(dname)
-          call b2py_end
-        end do
-        deallocate(times)
-      end do
-      return
-      end subroutine gui_send_movieinfo
 
 c Frame k of variable varid of file ifile
       subroutine mvf_read(ifile,varid,vname,k,n,ncol,nd,frame,ok)

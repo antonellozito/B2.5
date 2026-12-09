@@ -180,7 +180,7 @@ c
       integer lucdf
       integer itmp, istart, iend, istep, ns,
      * sput_src, refl_model, sput_phys_model,
-     * sput_chem_model, sput_phys_col, nnucl_tral, zmaxmax, ntri_py
+     * sput_chem_model, sput_phys_col, nnucl_tral, zmaxmax
       real (kind=R8) :: values_default(nparameters)
       character*256 stmp, filename, varname
       character*256 stmp1, stmp2
@@ -1579,15 +1579,8 @@ c
 c
       lu=5
       lu_pos=0
-#ifdef B25_EIRENE
-      ntri_py=ntrii
-#else
-      ntri_py=0
-#endif
       call plot_signmf
-      call b2py_startup(mpg%nCv,mpg%nCi,mpg%nFc,mpg%nVx,
-     . mpg%isClassicalGrid,mpg%nx,mpg%ny,ns,natm,nmol,nion,ntri_py,
-     . nbnd,use_eirene,time,label,ns,textpl)
+      call b2py_startup
       write(*,'(a)') 'Enter your commands here:'
       call readline(textline,lu,ipos)
 c
@@ -14003,25 +13996,6 @@ c     3 charge exchange; 4-6 the same as power> npec
           endif
         case('help')     ! print the command catalogue
           call b2py_help_catalog
-        case('guigeom')  ! send grid and overlays to the GUI
-          call gui_send_geometry
-        case('guifield') ! send and drop the top matrix stack field
-          stack_req=(/0,0,0,1,0,0,0/)
-          if(bad_args(stack_req)) return
-          call gui_send_field
-          iwrk=iwrk-1
-        case('guiefld')  ! send and drop the top Eirene stack field
-          stack_req=(/0,0,0,0,1,0,0/)
-          if(bad_args(stack_req)) return
-          call gui_send_efield
-          iewrk=iewrk-1
-        case('guivect')  ! send and drop the top two fields as a vector
-          stack_req=(/0,0,0,2,0,0,0/)
-          if(bad_args(stack_req)) return
-          call gui_send_vector
-          iwrk=iwrk-2
-        case('guimvinf') ! send the movie files and variables to the GUI
-          call gui_send_movieinfo
         case('mvframe') ! push a movie variable, frames k1 to k2
           stack_req=(/3,0,1,0,0,0,0/)
           if(bad_args(stack_req)) return
@@ -14056,28 +14030,6 @@ c     3 charge exchange; 4-6 the same as power> npec
           stmp2=spop(sstack,isstack)
           stmp1=spop(sstack,isstack)
           call mvf_push(itmp,stmp1,stmp2,istart,iend,1,.false.)
-        case('guiwfld')  ! send and drop the top wall stack field
-          stack_req=(/0,0,0,0,0,1,0/)
-          if(bad_args(stack_req)) return
-          call gui_send_wfield
-          iwwrk=iwwrk-1
-        case('guifgeom') ! send the faces of the grid to the GUI
-          call gui_send_fgeom
-        case('guiface')  ! send the face array named on the string stack
-          stack_req=(/0,0,1,0,0,0,0/)
-          if(bad_args(stack_req)) return
-          call gui_send_face(spop(sstack,isstack))
-        case('guitface') ! send the target faces as b2time lists them
-          call gui_send_tfaces
-        case('guiclv')   ! send the custom contour levels to the GUI
-          call gui_send_levels(1)
-        case('guieclv')  ! send the custom Eirene levels to the GUI
-          call gui_send_levels(2)
-        case('guievect') ! send and drop two Eirene fields as a vector
-          stack_req=(/0,0,0,0,2,0,0/)
-          if(bad_args(stack_req)) return
-          call gui_send_evector
-          iewrk=iewrk-2
         case('dflt')     ! restore the start-up plot settings
           call set_new_page
           values=values_default

@@ -86,9 +86,9 @@ c init_geometry, with the core cells (region 1) as the closed surfaces
       end subroutine plot_signmf
 
 c (R,Z) direction of the arrow of cell iCv for the poloidal and radial
-c components ax and ay (used by plot_arrows and the GUI): x along the
-c poloidal field, y along it turned by +90 degrees times the sign of
-c the toroidal field (the frame of fcQalf)
+c components ax and ay (used by plot_arrows): x along the poloidal
+c field, y along it turned by +90 degrees times the sign of the toroidal
+c field (the frame of fcQalf)
       subroutine arrow_rz(iCv,ax,ay,ur,uz)
       use b2mod_types
       use b2us_data
