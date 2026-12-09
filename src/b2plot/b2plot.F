@@ -29,7 +29,6 @@ c 2002-09-11: logic revised
       use b2mod_b2plot_debug
       use b2mod_b2plot_values
       use b2mod_b2plot_wall_loading
-      use b2mod_b2plot_wall_heat, only : wh_namelist
       use b2mod_user_namelist
       use b2mod_boundary_namelist
       use b2mod_neutrals_namelist
@@ -124,7 +123,9 @@ c
      *   deltab(mpg%nCv,0:nsd_local),
      *   deltapar(mpg%nCv,0:nsd_local),
      *   vtha(mpg%nCv,0:nsd_local), q,
+#ifdef WG_TODO
      *   zaf(0:nsd_local-1), pxf, tif,
+#endif
      9   pb0, t0
       real (kind=R8) ::                                                !cjk
      *   dn_neo(mpg%nCv,0:nsd_local),
@@ -222,12 +223,10 @@ c
 c
       real (kind=R8) ::
      * dummy,rval,time,minpsi,maxpsi,sumomp,sumimp,suml(2),sumr(2)
-      integer isign
-      real (kind=R8) :: phi_app
 #ifdef WG_TODO
-      integer icell,idir,ixn,iy,iyn,ixf,iyf
+      integer icell,idir,isign,ixn,iy,iyn,ixf,iyf
       real (kind=R8) ::
-     * hh, hhn
+     * hh, hhn, phi_app
 #endif
       integer i,j,il,imi,
      1 is1,ival,ix1,ix2,iy1,iy2,izend,izstrt,
@@ -996,26 +995,6 @@ cxpb  Bring in wall data and compute oft-needed wall quantities
      *   trg_tmp(1:nwall,1:ndepth_nml))
       call alloc_b2mod_b2plot_wall(nsd_local,natmi,nmoli,nioni,
      *   nwall,ndepth_nml,wklng)
-#else
-      write(*,*) 'Calling alloc_b2mod_sputter'
-      if (mpg%isClassicalGrid.eq.1.and.mpg%nx.le.DEF_NXD.and.
-     .    mpg%ny.le.DEF_NYD) then
-        call alloc_b2mod_sputter(mpg%nx,mpg%ny,ns)
-        call alloc_b2mod_layer(mpg%nx,mpg%ny,DEF_NCUT,DEF_NLIM,DEF_NSTS)
-      else
-        call alloc_b2mod_sputter(0,0,ns)
-        call alloc_b2mod_layer(0,0,DEF_NCUT,DEF_NLIM,DEF_NSTS)
-      endif
-      call alloc_b2mod_wall(ns)
-      call alloc_b2mod_wall_elements(nwall)
-      call init_wall_elements(mpg,geo)
-      call read_b2mod_wall_namelist(99,'    ',found)
-      wh_namelist = found
-      allocate(wall_tmp(1:nwall,0:max(nsd_local-1+natmi+nmoli+nioni,
-     *   nwcol-1)),
-     *   trg_tmp(1:nwall,1:ndepth_nml))
-      call alloc_b2mod_b2plot_wall(nsd_local,natmi,nmoli,nioni,
-     *   nwall,ndepth_nml,wklng)
 #endif
       call build_reverse_mapping(mpg)
       call alloc_b2mod_b2plot_ank(nwall)
@@ -1095,48 +1074,6 @@ cxpb  Western boundary
      &         gs(ixf,iyf,idir)*
      &         ((0.5_R8*mp*am_ext(is)*ua_ext(ix,iy,is)**2+
      &           ta_ext(ix,iy,is))*(1.0_R8-switch%BoRiS) + pxf*ev)
-        enddo
-      enddo
-#else
-      call get_wall_data(mpg,geo,state%dv,state_ext,ns,switch%BoRiS,
-     .  found)
-      wall_flux=0.0_R8
-      incident_energy=0.0_R8
-      do ibnd = 1, nbnd
-        iFc = imapfc(ibnd)
-        iCv = max(mpg%fcCv(iFc,1),mpg%fcCv(iFc,2))
-        isign = merge(1,-1,mpg%fcCv(iFc,2).eq.iCv)
-        Phi_app = get_phi_applied(boundary_namelist,mpg,iFc)
-        wall_heatflux(ibnd)=
-     .    isign*(state%dv%fht(iFc,0)+state%dv%fht(iFc,1)-
-     .           state%dv%fhj(iFc,0)-state%dv%fhj(iFc,1)+
-     .           state_ext%fhi(iFc,0)+state_ext%fhi(iFc,1))/
-     .                                 geo%fcS(iFc)
-*    ..compute cell-faced quantities
-        do is = 0, ns-1
-          zaf(is) = (state%rt%rza(mpg%fcCv(iFc,1),is)*geo%fcHc(iFc,2)+
-     .               state%rt%rza(mpg%fcCv(iFc,2),is)*geo%fcHc(iFc,1))/
-     .              (geo%fcHc(iFc,1)+geo%fcHc(iFc,2))
-        enddo
-        tif = (state%pl%ti(mpg%fcCv(iFc,1))*geo%fcHc(iFc,2)+
-     .         state%pl%ti(mpg%fcCv(iFc,2))*geo%fcHc(iFc,1))/
-     .        (geo%fcHc(iFc,1)+geo%fcHc(iFc,2))
-        do is = 0, ns-1
-          incident_energy(ibnd,is)=
-     .     max(0.0_R8,tif/ev+(state%pl%po(iCv)-Phi_app)*zaf(is))
-          wall_flux(ibnd,is)=
-     .     isign*(state%dv%fna(iFc,0,is)+state%dv%fna(iFc,1,is))/
-     .     geo%fcS(iFc)
-        enddo
-        do is = 0, state_ext%ns-1
-          pxf = (state_ext%pt(mpg%fcCv(iFc,1),is)*geo%fcHc(iFc,2)+
-     &           state_ext%pt(mpg%fcCv(iFc,2),is)*geo%fcHc(iFc,1))/
-     &          (geo%fcHc(iFc,1)+geo%fcHc(iFc,2))
-          wall_heatflux(ibnd)=wall_heatflux(ibnd)+
-     &     isign*(state_ext%fa(iFc,0,is)+
-     &            state_ext%fa(iFc,1,is))/geo%fcS(iFc)*
-     &         ((0.5_R8*mp*state_ext%am(is)*state_ext%ua(iCv,is)**2+
-     &           state_ext%ta(iCv,is))*(1.0_R8-switch%BoRiS) + pxf*ev)
         enddo
       enddo
 #endif
@@ -1656,7 +1593,6 @@ c
             deallocate(energy_balance_old)
             if (allocated(dsomp)) deallocate(dsomp,wdomp)
             if (allocated(dsimp)) deallocate(dsimp,wdimp)
-            if (allocated(wall_tmp)) deallocate(wall_tmp,trg_tmp)
             deallocate(mach)
             call dealloc_b2mod_diag
             call dealloc_b2mod_wall
@@ -1760,7 +1696,6 @@ c
           deallocate(energy_balance_old)
           if (allocated(dsomp)) deallocate(dsomp,wdomp)
           if (allocated(dsimp)) deallocate(dsimp,wdimp)
-          if (allocated(wall_tmp)) deallocate(wall_tmp,trg_tmp)
           deallocate(mach)
           call dealloc_b2mod_diag
           call dealloc_b2mod_wall
@@ -5542,19 +5477,13 @@ c     assumes that bb is OK for 1d cases
           description='fac_vis'
           nz=1
           call copy(state%dv%fac_vis,1.0_R8,nz,textbl)
+#ifdef WG_TODO
         case ('xymap')
           description='xymap'
           nz=1
-#ifdef WG_TODO
           mach(-1:nx,-1:ny,0)=real(xymap(-1:nx,-1:ny),R8)
-#else
-          mach(:,0)=0.0_R8
-          do i=1,nbnd
-            iCv=maxval(mpg%fcCv(imapfc(i),1:2))
-            mach(iCv,0)=real(i,R8)
-          enddo
-#endif
           call copy(mach,1.0_R8,nz,textbl)
+#endif
         case ('fnax32')
           description='Convective poloidal particle flux (s^{-1})'
           nz=ns
@@ -7354,6 +7283,7 @@ c     assumes that bb is OK for 1d cases
 #endif
           eirene_label(iewrk)=graphlabel(iwrk)
           goto 2059
+#ifdef WG_TODO
         case('stow')     ! matrix --> wall array
           stack_req=(/0,0,0,1,0,0,0/)
           if(bad_args(stack_req)) return
@@ -7362,14 +7292,8 @@ c     assumes that bb is OK for 1d cases
           nwdim(1,iwwrk)=nbnd
           nwdim(2,iwwrk)=ndim(2,iwrk)
           do i = 1, nbnd
-#ifdef WG_TODO
             wall_stack(i,0:ndim(2,iwrk)-1,iwwrk)=
      .       work(imapx(i),imapy(i),0:ndim(2,iwrk)-1,iwrk)
-#else
-            iCv=maxval(mpg%fcCv(imapfc(i),1:2))
-            wall_stack(i,0:ndim(2,iwrk)-1,iwwrk)=
-     .       work(iCv,0:ndim(2,iwrk)-1,iwrk)
-#endif
           enddo
           values(14)=minval(wall_stack(1:nbnd,0:nwdim(2,iwwrk)-1,iwwrk))
           values(15)=maxval(wall_stack(1:nbnd,0:nwdim(2,iwwrk)-1,iwwrk))
@@ -7377,6 +7301,7 @@ c     assumes that bb is OK for 1d cases
           textwwk(0:nwdim(2,iwwrk),iwwrk)=textwk(0:ndim(2,iwrk),iwrk)
           call set_wallbarlabel(wall_label(iwwrk))
           goto 2059
+#endif
         case('xtow')     ! x dimension of matrix --> wall array
           stack_req=(/1,0,0,1,0,0,0/)
           if(bad_args(stack_req)) return
@@ -7384,7 +7309,7 @@ c     assumes that bb is OK for 1d cases
           iy = ipop(istack,iistack)
           if(iwwrk .eq. wklng) call dropwallstackbottom()
           iwwrk=iwwrk+1
-          nwdim(1,iwwrk)=mpg%nx+2
+          nwdim(1,iwwrk)=ndim(1,iwrk)+2
           nwdim(2,iwwrk)=ndim(2,iwrk)
           do ix=-1,mpg%nx
            if (mpg%imapCv(ix,iy).ne.0)
@@ -7406,7 +7331,7 @@ c     assumes that bb is OK for 1d cases
           if(iwwrk .eq. wklng) call dropwallstackbottom()
           ix = ipop(istack,iistack)
           iwwrk=iwwrk+1
-          nwdim(1,iwwrk)=mpg%ny+2
+          nwdim(1,iwwrk)=ndim(1,iwrk)
           nwdim(2,iwwrk)=ndim(2,iwrk)
           do iy=-1,mpg%ny
            if (mpg%imapCv(ix,iy).ne.0)
@@ -10051,34 +9976,6 @@ c
 
       end subroutine select_eirene_command
 
-c A face flux f(nFc,0:1,0:nz-1) on the wall elements: the flux through
-c the boundary face of each element, positive out of the plasma, over the
-c face area (as the target fluxes of b2time.nc over dsLT, dsRT)
-      subroutine wall_face_flux(f,nz,text)
-      integer, intent(in) :: nz
-      real (kind=R8), intent(in) :: f(mpg%nFc,0:1,0:nz-1)
-      character*(*), intent(in) :: text(0:nz-1)
-      real (kind=R8), allocatable :: w(:,:)
-      real (kind=R8) :: sg
-      integer ibnd, iFc, iCv, is
-      external wall_copy
-
-      allocate(w(nwall,0:nz-1))
-      w = 0.0_R8
-      do ibnd = 1, nbnd
-        iFc = imapfc(ibnd)
-        iCv = max(mpg%fcCv(iFc,1),mpg%fcCv(iFc,2))
-        sg = merge(1.0_R8,-1.0_R8,mpg%fcCv(iFc,2).eq.iCv)
-        do is = 0, nz-1
-          w(ibnd,is) = sg*(f(iFc,0,is)+f(iFc,1,is))/geo%fcS(iFc)
-        enddo
-      enddo
-      call wall_copy(w,1.0_R8,nz,text)
-      deallocate(w)
-      return
-
-      end subroutine wall_face_flux
-
       subroutine select_wall_stack
       integer i
       integer ibnd, itrack
@@ -10101,226 +9998,16 @@ c face area (as the target fluxes of b2time.nc over dsLT, dsRT)
           call wall_copy(wall_area,1.0_R8,nz,textbl)
         case('ei')
           description='Incident energy (eV)'
-          nz=ns
-          call wall_copy(incident_energy,1.0_R8,nz,textpl)
+          nz=nsw
+          call wall_copy(incident_energy,1.0_R8,nz,textwl)
         case('wallflux')
-          description='Wall particle flux (m^{-2}.s^{-1})'
-          nz=ns
-          call wall_copy(wall_flux,1.0_R8,nz,textpl)
+          description='Wall particle flux (s^{-1})'
+          nz=nsw
+          call wall_copy(wall_flux,1.0_R8,nz,textwl)
         case('wallhflx')
-          description='Wall total energy flux (W.m^{-2})'
+          description='Wall heat flux (W/m^{2})'
           nz=1
           call wall_copy(wall_heatflux,1.0_R8,nz,textbl)
-        case('wallfne')
-          description='Wall electron flux (m^{-2}.s^{-1})'
-          nz=1
-          call wall_face_flux(state%dv%fne(1,0),nz,textbl)
-        case('wallfmo')
-          description='Wall flux of parallel momentum (N.m^{-2})'
-          nz=ns
-          call wall_face_flux(state%dv%fmo(1,0,0),nz,textpl)
-        case('wallfhe')
-          description='Wall electron energy flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhe(1,0),nz,textbl)
-        case('wallfhi')
-          description='Wall ion energy flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhi(1,0),nz,textbl)
-        case('wallfhn')
-          description='Wall fluid neutral energy flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhn(1,0),nz,textbl)
-        case('wallfhj')
-          description='Wall electrostatic energy flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhj(1,0),nz,textbl)
-        case('wallfhp')
-          description='Wall potential energy flux (W.m^{-2})'
-          nz=ns
-          call wall_face_flux(state%dv%fhp(1,0,0),nz,textpl)
-        case('wallfhm')
-          description='Wall parallel kinetic energy flux (W.m^{-2})'
-          nz=ns
-          call wall_face_flux(state%dv%fhm(1,0,0),nz,textpl)
-        case('wallfnt')
-          description='Wall pressure work energy flux (W.m^{-2})'
-          nz=1
-!         as fntx: the part of fht not in the other terms
-          wrkf2=state%dv%fht-state%dv%fhe-state%dv%fhi-state%dv%fhn-
-     .      state%dv%fhj
-          do i=0,ns-1
-            wrkf2=wrkf2-state%dv%fhp(:,:,i)-
-     .        state%dv%fhm(:,:,i)*(1.0_R8-switch%BoRiS)
-          end do
-          if (switch%BoRiS.ne.1.0_R8) then
-            wrkf2=wrkf2/(1.0_R8-switch%BoRiS)
-          else
-            wrkf2=0.0_R8
-          end if
-          call wall_face_flux(wrkf2(1,0),nz,textbl)
-        case('wallfkt')
-          description='Wall E\mU\dB turbulent energy flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fkt(1,0),nz,textbl)
-        case('wallfch')
-          description='Wall current density (A.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fch(1,0),nz,textbl)
-        case('wnapll')
-          description='Wall parallel particle flux (m^{-2}.s^{-1})'
-          nz=ns
-          call wall_face_flux(state%dv%fna_pll(1,0,0),nz,textpl)
-        case('wnananm')
-          description=
-     .     'Wall density diffusion particle flux (m^{-2}.s^{-1})'
-          nz=ns
-          call wall_face_flux(state%dv%fna_nanom(1,0,0),nz,textpl)
-        case('wnapanm')
-          description=
-     .     'Wall pressure diffusion particle flux (m^{-2}.s^{-1})'
-          nz=ns
-          call wall_face_flux(state%dv%fna_panom(1,0,0),nz,textpl)
-        case('wnapnch')
-          description='Wall pinch particle flux (m^{-2}.s^{-1})'
-          nz=ns
-          call wall_face_flux(state%dv%fna_pinch(1,0,0),nz,textpl)
-        case('wnaecrb')
-          description='Wall ExB drift particle flux (m^{-2}.s^{-1})'
-          nz=ns
-          call wall_face_flux(state%dv%fna_ecrb(1,0,0),nz,textpl)
-        case('wnadia')
-          description='Wall grad-B drift particle flux (m^{-2}.s^{-1})'
-          nz=ns
-          call wall_face_flux(state%dv%fna_dia(1,0,0),nz,textpl)
-        case('wnach')
-          description=
-     .     'Wall particle flux carried by currents (m^{-2}.s^{-1})'
-          nz=ns
-          call wall_face_flux(state%dv%fna_ch(1,0,0),nz,textpl)
-        case('wmoflua')
-          description='Wall convected momentum flux (N.m^{-2})'
-          nz=ns
-          call wall_face_flux(state%dv%fmo_flua(1,0,0),nz,textpl)
-        case('wmocvsa')
-          description='Wall viscous momentum flux (N.m^{-2})'
-          nz=ns
-          call wall_face_flux(state%dv%fmo_cvsa(1,0,0),nz,textpl)
-        case('wmohybr')
-          description=
-     .     'Wall hybrid correction of momentum flux (N.m^{-2})'
-          nz=ns
-          call wall_face_flux(state%dv%fmo_hybr(1,0,0),nz,textpl)
-        case('wheconv')
-          description='Wall convective electron heat flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhe_conv(1,0),nz,textbl)
-        case('whecond')
-          description='Wall conductive electron heat flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhe_cond(1,0),nz,textbl)
-        case('whethj')
-          description=
-     .     'Wall thermoelectric electron heat flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhe_thermj(1,0),nz,textbl)
-        case('whedia')
-          description='Wall diamagnetic electron heat flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhe_dia(1,0),nz,textbl)
-        case('whestr')
-          description=
-     .     'Wall anomalous convective el. heat flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhe_strange(1,0),nz,textbl)
-        case('whiconv')
-          description='Wall convective ion heat flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhi_conv(1,0),nz,textbl)
-        case('whicond')
-          description='Wall conductive ion heat flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhi_cond(1,0),nz,textbl)
-        case('whidia')
-          description='Wall diamagnetic ion heat flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhi_dia(1,0),nz,textbl)
-        case('whistr')
-          description=
-     .     'Wall anomalous convective ion heat flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhi_strange(1,0),nz,textbl)
-        case('whiinrt')
-          description='Wall ion heat flux by inertia current (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhi_inert(1,0),nz,textbl)
-        case('whivspa')
-          description=
-     .     'Wall ion heat flux by par. visc. current (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhi_vispar(1,0),nz,textbl)
-        case('whivspe')
-          description=
-     .     'Wall ion heat flux by perp. visc. current (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhi_visper(1,0),nz,textbl)
-        case('whivisq')
-          description='Wall ion heat flux by q visc. current (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhi_visq(1,0),nz,textbl)
-        case('whianml')
-          description=
-     .     'Wall ion heat flux by anomalous current (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhi_anml(1,0),nz,textbl)
-        case('whivskt')
-          description=
-     .     'Wall ion heat flux by kt-model current (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhi_viskt(1,0),nz,textbl)
-        case('whivzh')
-          description='Wall Zhdanov viscous ion heat flux (W.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fhi_vzh(1,0),nz,textbl)
-        case('wchp')
-          description='Wall parallel current, poloidal part (A.m^{-2})'
-          nz=1
-          wrkf2=0.0_R8
-          wrkf2(:,0)=state%dv%fch_p(:,0)
-          call wall_face_flux(wrkf2(1,0),nz,textbl)
-        case('wchdia')
-          description='Wall diamagnetic current (A.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fchdia(1,0),nz,textbl)
-        case('wchanml')
-          description='Wall anomalous current (A.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fchanml(1,0),nz,textbl)
-        case('wchinrt')
-          description=
-     .     'Wall inertia and gyroviscosity current (A.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fchinert(1,0),nz,textbl)
-        case('wchvspa')
-          description='Wall parallel viscosity current (A.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fchvispar(1,0),nz,textbl)
-        case('wchvspe')
-          description='Wall perpendicular viscosity current (A.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fchvisper(1,0),nz,textbl)
-        case('wchvisq')
-          description='Wall heat flux viscosity current (A.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fchvisq(1,0),nz,textbl)
-        case('wchvskt')
-          description='Wall kt-model Reynolds stress current (A.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fchviskt(1,0),nz,textbl)
-        case('wchn')
-          description='Wall current of the neutrals (A.m^{-2})'
-          nz=1
-          call wall_face_flux(state%dv%fchin(1,0),nz,textbl)
         case('wallrad')
           description='Wall radiation load (W.m^{-2})'
           nz=1
@@ -10408,26 +10095,6 @@ c face area (as the target fluxes of b2time.nc over dsLT, dsRT)
             endif
           enddo
           call wall_copy(data,1.0_R8,nz,textbl)
-#else
-        case('north','south','west','east')
-          stack_req=(/0,0,0,0,0,0,0/)
-          if(.not.check_classical_grid(mpg)) return
-          nz=1
-          select case(cval)
-          case('north')
-            description='North boundary'
-            data(1:nbnd)=merge(1.0_R8,0.0_R8,imapy(1:nbnd).eq.mpg%ny)
-          case('south')
-            description='South boundary'
-            data(1:nbnd)=merge(1.0_R8,0.0_R8,imapy(1:nbnd).eq.-1)
-          case('west')
-            description='West boundary'
-            data(1:nbnd)=merge(1.0_R8,0.0_R8,imapx(1:nbnd).eq.-1)
-          case('east')
-            description='East boundary'
-            data(1:nbnd)=merge(1.0_R8,0.0_R8,imapx(1:nbnd).eq.mpg%nx)
-          end select
-          call wall_copy(data,1.0_R8,nz,textbl)
 #endif
         case('nseg')
           description='Wall segment'
@@ -10443,13 +10110,18 @@ c face area (as the target fluxes of b2time.nc over dsLT, dsRT)
               data(wall_begin(i):wall_end(i)) = real(i)
             enddo
           elseif(istack(iistack) .gt. 0) then
-            data(1:nbnd) = 0.0_R8
+            data(wall_begin(1):wall_end(istack(iistack)-1)) = 0.0_R8
             data(wall_begin(istack(iistack)):
      .           wall_end(istack(iistack))) = 1.0_R8
+            data(wall_begin(istack(iistack)+1):
+     .           wall_end(nsegments)) = 0.0_R8
           else
-            data(1:nbnd) = 1.0_R8
+            data(wall_begin(1):
+     .           wall_end(abs(istack(iistack))-1)) = 1.0_R8
             data(wall_begin(abs(istack(iistack))):
      .           wall_end(abs(istack(iistack)))) = 0.0_R8
+            data(wall_begin(abs(istack(iistack))+1):
+     .           wall_end(nsegments)) = 1.0_R8
           endif
           write(*,*) '"nseg" option with ',ipop(istack,iistack)
           call wall_copy(data,1.0_R8,nz,textbl)
@@ -10607,8 +10279,8 @@ c face area (as the target fluxes of b2time.nc over dsLT, dsRT)
           else
             description=trim(description)//' of wall materials by'
           endif
-          nz=ns
-          call wall_copy(physical_sputtering,1.0_R8,nz,textpl)
+          nz=nsw
+          call wall_copy(physical_sputtering,1.0_R8,nz,textwl)
         case('sput2')
           description='Physical sputtering energy yield'
           if (sput_dst.lt.0) then
@@ -10620,28 +10292,28 @@ c face area (as the target fluxes of b2time.nc over dsLT, dsRT)
           else
             description=trim(description)//' of wall materials by'
           endif
-          nz=ns
-          call wall_copy(physical_sputtering_energy,1.0_R8,nz,textpl)
+          nz=nsw
+          call wall_copy(physical_sputtering_energy,1.0_R8,nz,textwl)
         case('sputchem')
           description='Chemical sputtering yield'
-          nz=ns
-          call wall_copy(chemical_sputtering,1.0_R8,nz,textpl)
+          nz=nsw
+          call wall_copy(chemical_sputtering,1.0_R8,nz,textwl)
         case('thermev')
           description='Thermal evaporation fluxes (/m^{2}/s)'
-          nz=ns
-          call wall_copy(thermal_evaporation,1.0_R8,nz,textpl)
+          nz=nsw
+          call wall_copy(thermal_evaporation,1.0_R8,nz,textwl)
         case('sputres')
           description='RES sputtering yield'
-          nz=ns
-          call wall_copy(RES_sputtering,1.0_R8,nz,textpl)
+          nz=nsw
+          call wall_copy(RES_sputtering,1.0_R8,nz,textwl)
         case('backscat')
           description='Backscattering fraction'
-          nz=ns
-          call wall_copy(backscattering,1.0_R8,nz,textpl)
+          nz=nsw
+          call wall_copy(backscattering,1.0_R8,nz,textwl)
         case('backscae')
           description='Backscattering energy fraction'
-          nz=ns
-          call wall_copy(backscattering_energy,1.0_R8,nz,textpl)
+          nz=nsw
+          call wall_copy(backscattering_energy,1.0_R8,nz,textwl)
         case('impdepth')
           description='Mean implantation depth (m)'
           nz=ns
@@ -10764,15 +10436,11 @@ c face area (as the target fluxes of b2time.nc over dsLT, dsRT)
           call wall_copy(plate_time,1.0_R8,nz,textbl)
         case('imapx')
           description='imapx'
-          stack_req=(/0,0,0,0,0,0,0/)
-          if(.not.check_classical_grid(mpg)) return
           nz=1
           data(1:nbnd)=real(imapx(1:nbnd))
           call wall_copy(data,1.0_R8,nz,textbl)
         case('imapy')
           description='imapy'
-          stack_req=(/0,0,0,0,0,0,0/)
-          if(.not.check_classical_grid(mpg)) return
           nz=1
           data(1:nbnd)=real(imapy(1:nbnd))
           call wall_copy(data,1.0_R8,nz,textbl)
@@ -11151,7 +10819,7 @@ c normalised weights is 1
       end subroutine select_wall_stack
 
       subroutine select_wall_command
-      integer i, is, ix, iy, iclv, iseg, iCv
+      integer i, is, ix, iy, iclv, iseg
       external wall_heat_write, wall_heat_read
 
       cflag=.true.
@@ -11179,8 +10847,6 @@ c normalised weights is 1
           if (wlinlog.gt.2) wlinlog=wlinlog-2
           call set_wlinlog(wlinlog)
         case('plwl')     ! plot in wall domain
-          stack_req=(/0,0,0,0,0,1,0/)
-          if(bad_args(stack_req)) return
           call walloff
           call plot_wall_elements
         case('sumw')     ! sum over walls
@@ -11251,7 +10917,7 @@ c normalised weights is 1
           stack_req=(/0,0,0,0,0,1,0/)
           if(bad_args(stack_req)) return
           do is=0,nwdim(2,iwwrk)-1
-            do i=1,nwdim(1,iwwrk)
+            do i=-1,nwdim(1,iwwrk)
               wall_stack(i,is,iwwrk)=abs(wall_stack(i,is,iwwrk))
             end do
           end do
@@ -11889,12 +11555,12 @@ c normalised weights is 1
           end do
           wall_label(iwwrk)=trim(wall_label(iwwrk))//' (CHS)'
           call set_wallbarlabel(wall_label(iwwrk))
+#ifdef WG_TODO
         case('wtos')     ! wall array -> m
           stack_req=(/0,0,0,0,0,1,0/)
           if(bad_args(stack_req)) return
           if(iwrk .eq. wklng) call dropstackbottom()
           iwrk=iwrk+1
-#ifdef WG_TODO
           ndim(1,iwrk)=nx
           ndim(2,iwrk)=ny
           ndim(2,iwrk)=nwdim(2,iwwrk)
@@ -11907,21 +11573,10 @@ c normalised weights is 1
      1         0:ndim(2,iwrk)-1,iwrk))
           values(10)=maxval(work(-1:ndim(1,iwrk),-1:ndim(2,iwrk),
      1         0:ndim(2,iwrk)-1,iwrk))
-#else
-          ndim(1,iwrk)=mpg%nCv
-          ndim(2,iwrk)=nwdim(2,iwwrk)
-          work(:,0:ndim(2,iwrk)-1,iwrk)=0.0_R8
-          do i=1,nbnd
-            iCv=maxval(mpg%fcCv(imapfc(i),1:2))
-            work(iCv,0:ndim(2,iwrk)-1,iwrk)=
-     .       wall_stack(i,0:ndim(2,iwrk)-1,iwwrk)
-          enddo
-          values(9)=minval(work(:,0:ndim(2,iwrk)-1,iwrk))
-          values(10)=maxval(work(:,0:ndim(2,iwrk)-1,iwrk))
-#endif
           textwk(0:ndim(2,iwrk)-1,iwrk)=textwwk(0:ndim(2,iwrk)-1,iwwrk)
           graphlabel(iwrk)=wall_label(iwwrk)
           goto 5059
+#endif
         case('wtot')     ! wall array --> target
           stack_req=(/0,0,0,0,0,1,0/)
           if(bad_args(stack_req)) return
