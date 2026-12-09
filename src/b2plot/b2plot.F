@@ -178,7 +178,7 @@ c
       integer ntstepcdf, istepcdf
 #endif
       integer lucdf
-      integer itmp, istart, iend, istep, ns,
+      integer itmp, istart, iend, ns,
      * sput_src, refl_model, sput_phys_model,
      * sput_chem_model, sput_phys_col, nnucl_tral, zmaxmax
       real (kind=R8) :: values_default(nparameters)
@@ -13996,40 +13996,6 @@ c     3 charge exchange; 4-6 the same as power> npec
           endif
         case('help')     ! print the command catalogue
           call b2py_help_catalog
-        case('mvframe') ! push a movie variable, frames k1 to k2
-          stack_req=(/3,0,1,0,0,0,0/)
-          if(bad_args(stack_req)) return
-          iend=ipop(istack,iistack)
-          istart=ipop(istack,iistack)
-          itmp=ipop(istack,iistack)
-          call mvf_push(itmp,spop(sstack,isstack),' ',istart,iend,1,
-     .     .false.)
-        case('mvfrstd') ! push the standard deviation over frames k1 to k2
-          stack_req=(/3,0,1,0,0,0,0/)
-          if(bad_args(stack_req)) return
-          iend=ipop(istack,iistack)
-          istart=ipop(istack,iistack)
-          itmp=ipop(istack,iistack)
-          call mvf_push(itmp,spop(sstack,isstack),' ',istart,iend,1,
-     .     .true.)
-        case('mvfrstep') ! push the mean of frames k1, k1+step, ... to k2
-          stack_req=(/4,0,1,0,0,0,0/)
-          if(bad_args(stack_req)) return
-          istep=ipop(istack,iistack)
-          iend=ipop(istack,iistack)
-          istart=ipop(istack,iistack)
-          itmp=ipop(istack,iistack)
-          call mvf_push(itmp,spop(sstack,isstack),' ',istart,iend,istep,
-     .     .false.)
-        case('mvframev') ! push both components of a movie vector
-          stack_req=(/3,0,2,0,0,0,0/)
-          if(bad_args(stack_req)) return
-          iend=ipop(istack,iistack)
-          istart=ipop(istack,iistack)
-          itmp=ipop(istack,iistack)
-          stmp2=spop(sstack,isstack)
-          stmp1=spop(sstack,isstack)
-          call mvf_push(itmp,stmp1,stmp2,istart,iend,1,.false.)
         case('dflt')     ! restore the start-up plot settings
           call set_new_page
           values=values_default
