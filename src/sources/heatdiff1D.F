@@ -25,8 +25,7 @@ c i.e.  UX is specified (the heat flux less radiation and evaporation),
 c and the contact with the coolant or support at the back
 c (heatdiff_contact: the heat flux h (T - Tcbc)). Without NAG
 c (NO_NAG) the finite-volume form of lines2c, all depth points
-c unknown, integrated implicitly (heatdiff_implicit); heatdiff1D_steady
-c gives its steady state.
+c unknown, integrated implicitly (heatdiff_implicit).
 
 c Inputs:
 c  Q = incident total heat flux (Watts/m^2/sec).
@@ -318,174 +317,6 @@ c inertial cooling, INERTIAL_COOLING).
       end function heatdiff_contact
 
 c..................................................................
-c Steady state of the finite-volume form (heatdiff_fluxes): the depth
-c temperatures at which the flux through every face equals the heat
-c flux Q less radiation and evaporation at the surface and the contact
-c flux at the back, by Newton iterations (tridiagonal Jacobian by
-c differences, backtracking). From Tp if it holds a profile (Tp(1) > 0),
-c else from a linear profile through the contact temperature. With an
-c insulated back the plate settles where radiation and evaporation take
-c Q away; if they cannot (and above the vaporisation temperature) the
-c plate is at the vaporisation temperature (a message says so).
-      subroutine heatdiff1D_steady(ibnd,ns0,Q,Tp,output)
-      use b2mod_types
-      use b2mod_wall
-      use b2mod_heatdiff_common
-     &    , only: dx, x0, xn, x, Qtot, Tcbc, active, iwall, ns
-      use b2mod_subsys
-
-      implicit none
-
-      integer ibnd, ns0, output
-      real (kind=R8) :: Q, Tp(ndepth_nml)
-
-      integer itmax, nback
-      parameter (itmax=200, nback=40)
-      integer n, i, j, it, m, ib
-      real (kind=R8) :: u(ndepth_nml), un(ndepth_nml), r(ndepth_nml),
-     .  rp(ndepth_nml), du(ndepth_nml), sub(ndepth_nml),
-     .  dia(ndepth_nml), sup(ndepth_nml), cc(ndepth_nml),
-     .  f(0:ndepth_nml)
-      real (kind=R8) :: hb, tb, tv, tlo, thi, tmid, k0, tol, rnorm,
-     .  rnew, lam, step, del, denom
-      logical ok
-      real (kind=R8) :: Kappa, qrad, qevap, heatdiff_contact
-      external Kappa, qrad, qevap, heatdiff_contact, heatdiff_fluxes
-
-      call subini('heatdiff1D_steady')
-      call xertst(ndepth_nml.ge.2,
-     . 'heatdiff1D_steady needs NDEPTH_NML >= 2')
-      n = ndepth_nml
-      Qtot = Q
-      Tcbc = backplate_temp(ibnd)
-      active = .not.inertial_cooling(ibnd)
-      iwall = ibnd
-      ns = ns0
-      x(1:n) = target_depth(ibnd,1:n)
-      x0 = x(1)
-      xn = x(n)
-      do i=1,n-1
-        dx(i) = x(i+1)-x(i)
-      enddo
-      tv = matsurf_vapor_temp(ibnd)
-
-c Initial guess
-      if (Tp(1).gt.0.0_R8) then
-        u(1:n) = Tp(1:n)
-      else
-        hb = heatdiff_contact(ibnd,Tcbc)
-        if (hb.gt.0.0_R8) then
-          tb = Tcbc+max(Q,0.0_R8)/hb
-          k0 = Kappa(ibnd,n,tb)
-          do i=1,n
-            u(i) = min(tb+max(Q,0.0_R8)*(xn-x(i))/k0, tv)
-          enddo
-        else
-c         insulated: the temperature where radiation and evaporation
-c         take Q away (bisection)
-          tlo = Tcbc
-          thi = tv
-          do it=1,100
-            tmid = 0.5_R8*(tlo+thi)
-            if (qrad(ibnd,tmid,.true.)+qevap(ibnd,ns,tmid).lt.Q) then
-              tlo = tmid
-            else
-              thi = tmid
-            endif
-          enddo
-          u(1:n) = 0.5_R8*(tlo+thi)
-        endif
-      endif
-
-c Newton iterations
-      tol = 1.0e-10_R8*max(abs(Q),1.0_R8)
-      call heatdiff_fluxes(ibnd,ns,n,u,f)
-      do i=1,n
-        r(i) = f(i-1)-f(i)
-      enddo
-      rnorm = maxval(abs(r(1:n)))
-      ok = rnorm.le.tol
-      it = 0
-      do while (.not.ok .and. it.lt.itmax)
-        it = it+1
-c       tridiagonal Jacobian dr(i)/du(j), j = i-1, i, i+1, by
-c       differences, three colours of nodes
-        sub = 0.0_R8
-        dia = 0.0_R8
-        sup = 0.0_R8
-        do m = 0, 2
-          un(1:n) = u(1:n)
-          do j = 1+m, n, 3
-            un(j) = u(j)+1.0e-6_R8*max(abs(u(j)),1.0_R8)
-          enddo
-          call heatdiff_fluxes(ibnd,ns,n,un,f)
-          do i=1,n
-            rp(i) = f(i-1)-f(i)
-          enddo
-          do j = 1+m, n, 3
-            del = un(j)-u(j)
-            dia(j) = (rp(j)-r(j))/del
-            if (j.gt.1) sup(j-1) = (rp(j-1)-r(j-1))/del
-            if (j.lt.n) sub(j+1) = (rp(j+1)-r(j+1))/del
-          enddo
-        enddo
-c       solve J du = -r (Thomas)
-        cc(1) = sup(1)/dia(1)
-        du(1) = -r(1)/dia(1)
-        do i=2,n
-          denom = dia(i)-sub(i)*cc(i-1)
-          if (i.lt.n) cc(i) = sup(i)/denom
-          du(i) = (-r(i)-sub(i)*du(i-1))/denom
-        enddo
-        do i=n-1,1,-1
-          du(i) = du(i)-cc(i)*du(i+1)
-        enddo
-c       backtracking, steps of at most 500 K; a correction at round-off
-c       level ends the iterations
-        step = maxval(abs(du(1:n)))
-        if (step.le.1.0e-11_R8*maxval(abs(u(1:n)))) then
-          u(1:n) = u(1:n)+du(1:n)
-          call heatdiff_fluxes(ibnd,ns,n,u,f)
-          do i=1,n
-            r(i) = f(i-1)-f(i)
-          enddo
-          rnorm = maxval(abs(r(1:n)))
-          ok = .true.
-          exit
-        endif
-        lam = min(1.0_R8, 500.0_R8/max(step,1.0e-300_R8))
-        do ib = 1, nback
-          un(1:n) = max(u(1:n)+lam*du(1:n), 1.0_R8)
-          call heatdiff_fluxes(ibnd,ns,n,un,f)
-          do i=1,n
-            rp(i) = f(i-1)-f(i)
-          enddo
-          rnew = maxval(abs(rp(1:n)))
-          if (rnew.lt.rnorm .or. rnew.le.tol) exit
-          lam = 0.5_R8*lam
-        enddo
-        u(1:n) = un(1:n)
-        r(1:n) = rp(1:n)
-        rnorm = rnew
-        ok = rnorm.le.tol .or. lam*step.le.1.0e-12_R8*maxval(u(1:n))
-      enddo
-      if (.not.ok) write(*,'(a,i5,a,1p,e12.4,a)')
-     . ' heatdiff1D_steady: element ',ibnd,
-     . ' not converged (flux residual ',rnorm,' W/m^2)'
-      if (maxval(u(1:n)).gt.tv) write(*,'(a,i5,a)')
-     . ' heatdiff1D_steady: element ',ibnd,
-     . ' above the vaporisation temperature (capped)'
-      do i=1,n
-        Tp(i) = min(u(i), tv)
-      enddo
-      if (output.ge.10) write(*,*) 'heatdiff1D_steady: element ',ibnd,
-     . ', iterations ',it,', surface ',Tp(1),' K, back ',Tp(n),' K'
-
-      call subend()
-      return
-      end subroutine heatdiff1D_steady
-
-c..................................................................
 c Time integration of the finite-volume form (NO_NAG) over dt from the
 c temperatures u: implicit (backward Euler) steps (heatdiff_be), the
 c heat stored in enthalpy form. Each step h is taken whole and as two
@@ -494,7 +325,7 @@ c end is about half of it), and the enthalpies are extrapolated,
 c 2 H(two halves) - H(whole), which is second order and keeps the
 c energy exact (the change of each node is a sum of face fluxes).
 c Stable for any step: long discharges and cool-downs take few steps,
-c and long steps tend to the steady state (heatdiff1D_steady).
+c and long steps tend to the steady state.
       subroutine heatdiff_implicit(ibnd,ns,n,u,dt,output)
       use b2mod_types
       use b2mod_heatdiff_common
