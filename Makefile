@@ -460,8 +460,9 @@ ADEXTRA = ${DBGAD} ${STACKAD}
 endif
 
 GEEXE = ${patsubst %.exe, ${OBJDIR}/%.exe, ${PROG_GE}}
-PYOBJS = ${OBJDIR}/ncar_py.o
 GREXE = ${patsubst %.exe, ${OBJDIR}/%.exe, ${PROG_GR}}
+PYEXE = ${patsubst %.exe, ${OBJDIR}/python/%.exe, ${PROG_GE} ${PROG_GR}}
+PYOBJS = ${OBJDIR}/ncar_py.o
 XDEXE = ${patsubst %.exe, ${OBJDIR}/%.exe, ${PROG_XD}}
 MNEXE = ${patsubst %.exe, ${OBJDIR}/%.exe, ${PROG_MN}}
 AMEXE = ${patsubst %.exe, ${OBJDIR}/%.exe, ${PROG_AM}}
@@ -497,24 +498,18 @@ DIFF_DD: VERSION AM_FILES ${MNHEXE}
 TANGENT: VERSION AM_FILES ${MNDEXE} ${OPTEXE}
 ADJOINT: VERSION AM_FILES ${MNBEXE} ${OPTEXE}
 HESS_TGT: VERSION AM_FILES ${MNHEXE}
-ifdef USE_NCAR
-ifndef NCARG_ROOT
-$(error B2.5 graphical post-processing programs need NCARG_ROOT when USE_NCAR is defined)
-endif
+ifdef NCARG_ROOT
 ifeq ($(strip ${GLI_HOME}),)
 $(warning B2.5 graphical post-processing programs may not work because GLI_HOME is not defined.)
 endif
-GRSTAMP = ${OBJDIR}/.graphics_ncar
 DEFAULT: ${GEEXE} ${GREXE}
 ALL: ${GEEXE} ${GREXE}
 else
-# Python graphics: the NCAR replacement instead of the NCAR libraries
-GROBJS = ${PYOBJS}
-GRLIBES =
-GRSTAMP = ${OBJDIR}/.graphics_python
-DEFAULT: ${GEEXE} ${GREXE}
-ALL: ${GEEXE} ${GREXE}
+$(warning B2.5 graphical post-processing programs will not be compiled because NCARG_ROOT is not defined.)
 endif
+# Python graphics variants of the same programs, always built
+DEFAULT: ${PYEXE}
+ALL: ${PYEXE}
 ifdef MDSPLUS_DIR
 DEFAULT: ${MDEXE}
 ALL: ${MDEXE}
@@ -1143,16 +1138,17 @@ ${OTEXE}: ${OBJDIR}/%.exe: ${OBJDIR}/%.o ${OBJDIR}/libb2.a ${MAKES}
 ${O9EXE}: ${OBJDIR}/%.exe: ${OBJDIR}/%.o ${OBJDIR}/libb2.a ${MNEXTRA} ${MAKES}
 	${LD} ${LDOPTS} ${LPOPTS} ${FFLAGSEXTRA} -o $@ ${OBJDIR}/$*.o ${OBJDIR}/libb2.a ${EIRLIBS} ${LDLIBES}
 
-${GEEXE} ${GREXE}: ${OBJDIR}/%.exe: ${OBJDIR}/%.o ${GROBJS} ${GRSTAMP} ${OBJDIR}/libb2.a ${MNEXTRA} ${MAKES}
-	${LD} ${LDOPTS} ${LPOPTS} ${FFLAGSEXTRA} -o $@ ${OBJDIR}/$*.o ${GROBJS} ${OBJDIR}/libb2.a ${EIRLIBS} ${PLLIBES} ${GRLIBES} ${LDLIBES} ${LDOPTSend}
+${GEEXE}: ${OBJDIR}/%.exe: ${OBJDIR}/%.o ${OBJDIR}/libb2.a ${MNEXTRA} ${MAKES}
+	${LD} ${LDOPTS} ${LPOPTS} ${FFLAGSEXTRA} -o $@ ${OBJDIR}/$*.o ${OBJDIR}/libb2.a ${EIRLIBS} ${PLLIBES} ${GRLIBES} ${LDLIBES} ${LDOPTSend}
+
+${GREXE}: ${OBJDIR}/%.exe: ${OBJDIR}/%.o ${OBJDIR}/libb2.a ${MAKES}
+	${LD} ${LDOPTS} ${LPOPTS} ${FFLAGSEXTRA} -o $@ ${OBJDIR}/$*.o ${OBJDIR}/libb2.a ${GRLIBES} ${LDLIBES} ${LDOPTSend}
+
+${PYEXE}: ${OBJDIR}/python/%.exe: ${OBJDIR}/%.o ${PYOBJS} ${OBJDIR}/libb2.a ${MNEXTRA} ${MAKES}
+	@mkdir -p ${OBJDIR}/python
+	${LD} ${LDOPTS} ${LPOPTS} ${FFLAGSEXTRA} -o $@ ${OBJDIR}/$*.o ${PYOBJS} ${OBJDIR}/libb2.a ${EIRLIBS} ${PLLIBES} ${LDLIBES} ${LDOPTSend}
 
 ${OBJDIR}/ncar_py.o: ${OBJDIR}/b2mod_b2plot_py.${MOD} ${OBJDIR}/b2mod_subsys.${MOD} ${OBJDIR}/b2mod_types.${MOD}
-
-# The stamp file tells the run scripts which graphics were built; a change
-# of USE_NCAR relinks the graphical programs
-${GRSTAMP}:
-	rm -f ${OBJDIR}/.graphics_python ${OBJDIR}/.graphics_ncar ${GEEXE} ${GREXE}
-	touch $@
 
 ${XDEXE}: ${OBJDIR}/%.exe: ${OBJDIR}/%.o ${OBJDIR}/libb2.a ${MNEXTRA} ${OBJDIR}/libsolps4.a ${MAKES}
 	${LD} ${LDOPTS} ${LPOPTS} ${FFLAGSEXTRA} -o $@ ${OBJDIR}/$*.o ${OBJDIR}/libb2.a ${EIRLIBS} ${OBJDIR}/libsolps4.a ${LDLIBES} ${LDEXTRA} ${LDOPTSend}
@@ -1330,6 +1326,7 @@ ${OBJDIR}/parmmod.o: ${OBJDIR}/precision.o
 clean :
 	-mkdir ${OBJDIR}/.delete
 	-mv -i ${OBJDIR}/*.o ${OBJDIR}/*.f ${OBJDIR}/*.f90 ${OBJDIR}/*.a ${OBJDIR}/*.exe ${SRCDIR}/include/git_version_B25.h ${OBJDIR}/LISTOBJ ${OBJDIR}/dependencies ${OBJDIR}/mpiversion.mk ${OBJDIR}/.delete > /dev/null 2>&1
+	-mv -i ${OBJDIR}/python ${OBJDIR}/.delete > /dev/null 2>&1
 ifneq (${MOD},o)
 	-mv -i ${OBJDIR}/*.${MOD} ${OBJDIR}/.delete > /dev/null 2>&1
 endif

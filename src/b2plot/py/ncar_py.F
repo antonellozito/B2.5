@@ -82,7 +82,6 @@ c Report a parameter name that the tables do not know, once
         unknown(nunknown) = key
       end if
       write(*,'(a)') 'ncar_py: parameter '//key//' not emulated'
-      call b2py_message(2, 'ncar_py: parameter '//key//' not emulated')
       return
       end subroutine ncpy_unknown
 
@@ -307,12 +306,16 @@ c B2 post-processors), named as in prgini; closed again by gclks
 
 c ===================== GKS control and workstations ===================
       subroutine gopks(errfil,bufa)
+      use b2mod_b2plot_py, only : b2py_active
       use ncar_py_state
       implicit none
       integer errfil, bufa
       if (.false.) idum = errfil+bufa
       nwkopen = 0
       call ncpy_open_channel
+      if (.not.b2py_active) write(*,'(a)') 'ncar_py: no Python '//
+     . 'graphics (B2PLOT_PY_FIFO not set), no pictures: run it '//
+     . 'through b2plot or b2run'
       return
       end subroutine gopks
 
@@ -769,7 +772,7 @@ c Argument order (xa,ya,xb,yb) as used by b2plot
       return
       end subroutine gpm
 
-c FILL message with colour ci (-1 current) and the pending tag
+c FILL message with colour ci (-1 current)
       subroutine ncpy_fill(n,x,y,ci)
       use b2mod_b2plot_py
       use ncar_py_state
@@ -780,12 +783,8 @@ c FILL message with colour ci (-1 current) and the pending tag
         call b2py_begin(43)
         call ncpy_points(n,x,y)
         call b2py_put_i4(ci)
-        call b2py_put_i4(b2py_tag_kind)
-        call b2py_put_i4(b2py_tag_index)
-        call b2py_put_r8(b2py_tag_value)
         call b2py_end
       end if
-      call b2py_tag(0,0,0.0_R8)
       return
       end subroutine ncpy_fill
 
@@ -1331,7 +1330,7 @@ c Contour lines and labels are drawn by Python from the tables
         idum = kzdt+mzdt+nzdt+kset+nhgh+ndsh
         rdum = zdat(1)+flow+fhgh+finc
       end if
-      call b2py_message(2, 'ncar_py: cpcnrc not supported')
+      write(*,'(a)') 'ncar_py: cpcnrc not supported'
       return
       end subroutine cpcnrc
 

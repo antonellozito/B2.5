@@ -24,10 +24,6 @@
       character(120) :: lbl
       integer :: iun, isy, idum(0:9)
       logical :: ex
-#ifdef LEGACYCOMP
-      integer newunit
-      external newunit
-#endif
       external ipgeti, cfruin, cfruch
 
       call conv_tallies_cdf
@@ -43,14 +39,8 @@
      .    'converted: no b2fgmtry_us'
         return
       end if
-#ifndef LEGACYCOMP
-      open (newunit=iun, file='b2fgmtry_us', status='old',
-     .  form='formatted')
-#else
-      iun = newunit()
-      open (unit=iun, file='b2fgmtry_us', status='old',
-     .  form='formatted')
-#endif
+      iun = 0
+      call cfopen (iun, 'b2fgmtry_us', 'old', 'formatted')
       call cfverr (iun, ver)
       call cfruin (iun, 7, idum, 'nCi,nCg,nCv,nFc,nVx,nFs,nFt')
       mpu%nCi = idum(0)
@@ -139,10 +129,6 @@
       real (kind=R8) :: dval(1), off, fsgn
       logical :: ex, dn, facesgn, found, prof_ok(-1:mxtgt)
       logical, allocatable :: vfcsgn(:)
-#ifdef LEGACYCOMP
-      integer newunit
-      external newunit
-#endif
       external check_cdf_status, ipgeti
       data tsfx / 'l ', 'tl', 'tr', 'r ' /
       data usfx / 'L ', 'TL', 'TR', 'R ' /
@@ -202,12 +188,9 @@
 
       if (.not.batch) then
 *     ..midplane columns: chosen by b2us, used by the structured run
-#ifndef LEGACYCOMP
-        open (newunit=iun, file='b2us.midplane.parameters')
-#else
-        iun = newunit()
-        open (unit=iun, file='b2us.midplane.parameters')
-#endif
+        iun = 0
+        call cfopen (iun, 'b2us.midplane.parameters', 'old',
+     .    'formatted')
         read (iun,'(a)') line
         read (line(index(line,'=')+1:),*) jx_us(0)
         read (iun,'(a)') line
@@ -926,10 +909,6 @@
       real (kind=R8), allocatable :: xco(:), yco(:), w(:), wsum(:),
      .  buf(:,:), out(:,:)
       logical :: ex
-#ifdef LEGACYCOMP
-      integer newunit
-      external newunit
-#endif
       external check_cdf_status
 
       fin = 'eirenemovies.nc'
@@ -941,36 +920,24 @@
         return
       end if
 *   ..triangles: nodes, corners, cell of each triangle
-#ifndef LEGACYCOMP
-      open (newunit=iun, file='triangle.coordinates')
-#else
-      iun = newunit()
-      open (unit=iun, file='triangle.coordinates')
-#endif
+      iun = 0
+      call cfopen (iun, 'triangle.coordinates', 'old', 'formatted')
       read (iun,*) nco_tri
       allocate (xco(nco_tri), yco(nco_tri))
       do i = 1, nco_tri
         read (iun,*) idum(1), xco(i), yco(i)
       end do
       close (iun)
-#ifndef LEGACYCOMP
-      open (newunit=iun, file='triangle.elements')
-#else
-      iun = newunit()
-      open (unit=iun, file='triangle.elements')
-#endif
+      iun = 0
+      call cfopen (iun, 'triangle.elements', 'old', 'formatted')
       read (iun,*) nel
       allocate (elem(3,nel), ecv(nel), slot(nel), w(nel))
       do itri = 1, nel
         read (iun,*) idum(1), elem(1:3,itri)
       end do
       close (iun)
-#ifndef LEGACYCOMP
-      open (newunit=iun, file='triangle.neighbors')
-#else
-      iun = newunit()
-      open (unit=iun, file='triangle.neighbors')
-#endif
+      iun = 0
+      call cfopen (iun, 'triangle.neighbors', 'old', 'formatted')
       read (iun,*) i
       do itri = 1, nel
         read (iun,*) idum(1), idum(1:9), ecv(itri), itfc(1:3)
@@ -1072,7 +1039,7 @@
       call check_cdf_status (iret)
 
       nk = max(natm, nmol, 1)
-      allocate (buf(nel,nk), out(nslot,nk))
+      allocate (buf(nel,nk), out(nout,nk))
       iret = nf_inq_varid (nci, 'times', vtim)
       call check_cdf_status (iret)
       do irec = 1, nrec
@@ -1085,15 +1052,15 @@
             call cdfh_rec (nci, vin(ivar), irec, buf, n, .false.)
             do k = 1, kk(ivar)
               do itri = 1, nel
-                out(slot(itri),k) = out(slot(itri),k)+
-     .            w(itri)*buf(itri,k)
+                if (slot(itri).le.nout) out(slot(itri),k) =
+     .            out(slot(itri),k)+w(itri)*buf(itri,k)
               end do
-              do i = 1, nslot
+              do i = 1, nout
                 if (wsum(i).gt.0.0_R8) out(i,k) = out(i,k)/wsum(i)
               end do
             end do
           end if
-          call cdfh_put_tri (nco, trim(vname(ivar)), out, nslot, nout,
+          call put_cdf_field_tri (nco, trim(vname(ivar)), out, nout,
      .      kk(ivar))
         end do
         call put_cdf_end (nco)
@@ -1104,23 +1071,6 @@
       call check_cdf_status (iret)
       return
       end subroutine conv_eirmovies_cdf
-
-******************************************************************************
-
-      subroutine cdfh_put_tri (ncid, name, out, nslot, nout, nk)
-*     ..writes the first nout slots of each column of out
-      use b2mod_types
-      use b2mod_movies, only : put_cdf_field_tri
-      implicit none
-      integer, intent(in) :: ncid, nslot, nout, nk
-      character*(*), intent(in) :: name
-      real (kind=R8), intent(in) :: out(nslot,nk)
-      real (kind=R8) :: outp(nout,nk)
-
-      outp(1:nout,1:nk) = out(1:nout,1:nk)
-      call put_cdf_field_tri (ncid, name, outp, nout, nk)
-      return
-      end subroutine cdfh_put_tri
 
 ******************************************************************************
 

@@ -16,10 +16,10 @@ c             pgf90 compiler , see below
 *     ------------------------------------------------------------------
 *     CFRURE reads a real*8 array from an un*formatted file.
 *     ------------------------------------------------------------------
-      integer n0, i, ios, iloc, jloc, ndigits
+      integer n0, i, ios, iloc, jloc, ndigits, cfrure_ndigits
       character chf*12, idcod*8, idtyp*8, id0*32, id1*32, zeile*80
       logical streql
-      external xertst, xerrab, streql
+      external xertst, xerrab, streql, cfrure_ndigits
 *     ------------------------------------------------------------------
       id0 = id
       inquire (nget,form=chf,err=91)
@@ -42,14 +42,8 @@ c             pgf90 compiler , see below
         if (jloc.eq.0) jloc = index(zeile,'D')
         if (jloc.eq.0) jloc = index(zeile,'d')
         if (iloc.eq.0 .or. jloc.eq.0) then
-*       (no number with a point and an exponent, e.g. NaN or Infinity:
-*       the first field, right-justified, ends at its width w, and
-*       w = ndigits+9 in every format)
-          iloc = verify(zeile,' ')
-          if (iloc.eq.0) goto 93
-          jloc = index(zeile(iloc:),' ')
-          if (jloc.eq.0) goto 93
-          ndigits = iloc+jloc-11
+          ndigits = cfrure_ndigits(zeile)
+          if (ndigits.lt.0) goto 93
         else
           ndigits = jloc-iloc-1
         endif
@@ -119,10 +113,10 @@ c             pgf90 compiler , see below
 *     If the array size is not matching the expected size, skips the
 *     reading and returns a soft error.
 *     ------------------------------------------------------------------
-      integer n0, i, ios, iloc, jloc, ndigits
+      integer n0, i, ios, iloc, jloc, ndigits, cfrure_ndigits
       character chf*12, idcod*8, idtyp*8, id0*32, id1*32, zeile*80
       logical streql
-      external xertst, xerrab, streql
+      external xertst, xerrab, streql, cfrure_ndigits
 *     ------------------------------------------------------------------
       id0 = id
       inquire (nget,form=chf,err=91)
@@ -158,14 +152,8 @@ c             pgf90 compiler , see below
         if (jloc.eq.0) jloc = index(zeile,'D')
         if (jloc.eq.0) jloc = index(zeile,'d')
         if (iloc.eq.0 .or. jloc.eq.0) then
-*       (no number with a point and an exponent, e.g. NaN or Infinity:
-*       the first field, right-justified, ends at its width w, and
-*       w = ndigits+9 in every format)
-          iloc = verify(zeile,' ')
-          if (iloc.eq.0) goto 93
-          jloc = index(zeile(iloc:),' ')
-          if (jloc.eq.0) goto 93
-          ndigits = iloc+jloc-11
+          ndigits = cfrure_ndigits(zeile)
+          if (ndigits.lt.0) goto 93
         else
           ndigits = jloc-iloc-1
         endif
@@ -258,10 +246,10 @@ c             pgf90 compiler , see below
 *     If the array size is not matching the expected size, skips the
 *     reading and returns a soft error.
 *     ------------------------------------------------------------------
-      integer n0, i, ios, iloc, jloc, ndigits
+      integer n0, i, ios, iloc, jloc, ndigits, cfrure_ndigits
       character chf*12, idcod*8, idtyp*8, id0*32, id1*32, zeile*80
       logical streql
-      external xertst, xerrab, streql
+      external xertst, xerrab, streql, cfrure_ndigits
 *     ------------------------------------------------------------------
       id0 = id
       inquire (nget,form=chf,err=91)
@@ -294,14 +282,8 @@ c             pgf90 compiler , see below
         if (jloc.eq.0) jloc = index(zeile,'D')
         if (jloc.eq.0) jloc = index(zeile,'d')
         if (iloc.eq.0 .or. jloc.eq.0) then
-*       (no number with a point and an exponent, e.g. NaN or Infinity:
-*       the first field, right-justified, ends at its width w, and
-*       w = ndigits+9 in every format)
-          iloc = verify(zeile,' ')
-          if (iloc.eq.0) goto 93
-          jloc = index(zeile(iloc:),' ')
-          if (jloc.eq.0) goto 93
-          ndigits = iloc+jloc-11
+          ndigits = cfrure_ndigits(zeile)
+          if (ndigits.lt.0) goto 93
         else
           ndigits = jloc-iloc-1
         endif
@@ -364,3 +346,18 @@ c             pgf90 compiler , see below
      .             id0)
 *     ------------------------------------------------------------------
       end subroutine cfrure_dep
+
+      integer function cfrure_ndigits (zeile)
+*     ..digits of a first number without a point and an exponent (NaN,
+*       Infinity): its field, right-justified, ends at its width w, and
+*       w = ndigits+9 in every format; -1 without a field
+      implicit none
+      character*(*) zeile
+      integer iloc, jloc
+      cfrure_ndigits = -1
+      iloc = verify(zeile,' ')
+      if (iloc.eq.0) return
+      jloc = index(zeile(iloc:),' ')
+      if (jloc.gt.0) cfrure_ndigits = iloc+jloc-11
+      return
+      end function cfrure_ndigits

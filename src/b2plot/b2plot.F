@@ -33,8 +33,6 @@ c 2002-09-11: logic revised
       use b2mod_boundary_namelist
       use b2mod_neutrals_namelist
       use b2mod_neoclassical
-      use b2mod_b2cmfs
-      use b2mod_b2cmpa
       use b2mod_b2mrel
      & , only : alloc_b2mod_mrel, dealloc_b2mod_mrel
       use b2mod_b2zhco
@@ -45,9 +43,10 @@ c 2002-09-11: logic revised
      &          dealloc_b2mod_zhfrtf, dealloc_b2mod_zhfrtf_df
       use b2mod_frtf_nccorr
      & , only : alloc_b2mod_frtf_nccorr, dealloc_b2mod_frtf_nccorr
+      use b2mod_b2cmfs
+      use b2mod_b2cmpa
       use b2mod_b2plot_py
-     & , only : b2py_startup, b2py_shutdown, b2py_sync,
-     &   b2py_help_catalog
+     & , only : b2py_startup, b2py_shutdown, b2py_sync
       use b2mod_ranges
       use b2us_plasma
       use b2us_data
@@ -155,7 +154,7 @@ c
 #endif
       real (kind=R8), parameter :: eps = 1.0e-60_R8
 *   ..atomic mass unit (kg), for the EIRENE species masses
-      real (kind=R8), parameter :: amu = 1.66053906892e-27_R8
+      real (kind=R8), parameter :: amu = 1.0e-3_R8/avogr
       real (kind=R8) ::
      1   vappr_a, vappr_b, sput_frc, sput_phys,
      2   stick_coef, plate_kb, plate_ka,
@@ -175,9 +174,10 @@ c
       integer ntstepcdf, istepcdf
 #endif
       integer lucdf
+      integer nnucl_tral, zmaxmax
       integer itmp, istart, iend, ns,
      * sput_src, refl_model, sput_phys_model,
-     * sput_chem_model, sput_phys_col, nnucl_tral, zmaxmax
+     * sput_chem_model, sput_phys_col
       real (kind=R8) :: values_default(nparameters)
       character*256 stmp, filename, varname
       character*256 stmp1, stmp2
@@ -1512,7 +1512,6 @@ c
 c
       lu=5
       lu_pos=0
-      call plot_signmf
       call b2py_startup
       write(*,'(a)') 'Enter your commands here:'
       call readline(textline,lu,ipos)
@@ -1959,11 +1958,7 @@ c Zhdanov coefficients from b2trzh as in b2tral, outputs kept local
             wrkfs(:,is)=state%dv%vaecrb(:,0,is)+state%dv%wadia(:,0,is)
             call intcell(mpg%nFc,mpg%nCv,mpg,mpg%intcellP,
      .        wrkfs(1,is),wrkcs(1,is))
-!           x is along the poloidal field (cvBb is not signed): the
-!           parallel velocity and the drifts in the flux surface
-!           projected on the toroidal direction, signed by the direction
-!           of the toroidal field (Cartesian Z), as the toroidal velocity
-!           given to EIRENE (eirene_f30f31)
+!           signed by the direction of the toroidal field
             ww(:,is)=(state%pl%ua(:,is)*geo%cvBb(:,2)/geo%cvBb(:,3)-
      .                wrkcs(:,is)*geo%cvBb(:,0)/geo%cvBb(:,2))*
      .               sign(1.0_R8,geo%cvEb(:,2))
@@ -12797,15 +12792,7 @@ c     <delta wavelength in A> nspe
           if(bad_args(stack_req)) return
           isync=ipop(istack,iistack)
           write(*,'(a,i12)') ' b2plot sync ',isync
-          if(iwrk.gt.0) then
-            call b2py_sync(isync,(/iistack,irstack,isstack,iwrk,iewrk,
-     .       iwwrk,itwrk/),graphlabel(iwrk),ndim(2,iwrk))
-          else
-            call b2py_sync(isync,(/iistack,irstack,isstack,iwrk,iewrk,
-     .       iwwrk,itwrk/),' ',0)
-          endif
-        case('help')     ! print the command catalogue
-          call b2py_help_catalog
+          call b2py_sync(isync)
         case('dflt')     ! restore the start-up plot settings
           call set_new_page
           values=values_default

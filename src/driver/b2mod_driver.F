@@ -4383,11 +4383,7 @@ c
 
       subroutine b2mndr_xerrab
       implicit none
-*     Called once by xerrab, when an error stops B2.5 between the start
-*     of b2mndr_1 and the b2fplasma of b2mndr_2: writes b2fplasma with
-*     the plasma of that moment, which can be in the middle of a time
-*     step and hold NaN. b2fstate stays empty; b2plot then shows this
-*     b2fplasma with the species of b2fstati.
+*     xerrab between b2mndr_1 and b2mndr_2: b2fplasma (open_b2fstate)
       integer idum(0:2)
 
       close (nout_xerrab)

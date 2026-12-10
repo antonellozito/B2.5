@@ -11,9 +11,7 @@
 
       private
 
-*     b2fstate_initial: open_b2fstate opened b2fstati, b2fstate being
-*     empty or absent (b2mn wrote b2fplasma with the plasma of the error
-*     that stopped the run, which replaces the plasma of b2fstati)
+*     b2fstate_initial: b2fstati opened in place of b2fstate
       logical, save :: b2fstate_initial = .false.
       public :: open_b2fstate, b2fstate_initial
 
@@ -129,15 +127,19 @@
       external cfopen, find_file, xertst
 
 * ..open b2fstate, or b2fstati when b2fstate has no plasma state: empty,
-*   absent, or only the header b2mn writes at its start (a run stopped
-*   by an error, see b2fstate_initial)
+*   absent, or only the header b2mn writes at its start. That is a run
+*   stopped by an error: b2mndr_xerrab then wrote b2fplasma with the
+*   plasma of that moment (it can hold NaN), used with the species of
+*   b2fstati in place of its plasma
 
-      inquire (file='b2fstate', exist=found, size=nbyte)
+      fname = 'b2fstate'
+      call find_file (fname, found)
+      inquire (file=fname, size=nbyte)
       b2fstate_initial = .not.(found .and. nbyte.ne.0)
       if (.not.b2fstate_initial) then
 *   ..the header holds a few species blocks, the state starts with na
         b2fstate_initial = .true.
-        open (nput, file='b2fstate', status='old', form='formatted',
+        open (nput, file=fname, status='old', form='formatted',
      &        iostat=ios)
         iline = 0
         do while (ios.eq.0 .and. iline.lt.10000)

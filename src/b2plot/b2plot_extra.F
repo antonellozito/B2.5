@@ -81,7 +81,8 @@ cxpb The number 2 is dependent on the type of data being read
             id = 4
             first_stage = .false.
             last_stage = .true.
-          elseif(index(REAC,'prc').NE.0) then  ! charge exchange recombination radiation
+c         charge exchange recombination radiation
+          elseif(index(REAC,'prc').NE.0) then
             id = 5
             first_stage = .false.
             last_stage = .true.
@@ -730,11 +731,7 @@ c     filling array and computing rate
         ELSE
 c         write(*,*) 'Do not yet know about ',h123
         ENDIF
-c the cm of the file in m: rate coefficients (H.2 to H.4, cm^3/s; energy
-c weighted H.8 to H.10, eV cm^3/s) times 1e-6, cross sections (H.1, cm^2)
-c times 1e-4, the momentum weighted H.5 to H.7 times 1e-6 as before; the
-c other data of H.11 and H.12 (mostly dimensionless ratios, e.g. reduced
-c population coefficients) as the file gives them
+c cm to m: 1e-4 for cross sections (H.1), none for H.11 and H.12
         if (h123.eq.'H.1') then
           dnnn=dnnn+log(1.0e-4_R8)
         else if (h123.ne.'H.11'.and.h123.ne.'H.12') then

@@ -4,7 +4,7 @@
 
       integer nlabels,nfns,nsparameters,nconstants
       integer nwlabels,nelabels,nwfns,ntrgfns
-      parameter(nlabels=506,nfns=223,nsparameters=34,nelabels=36,
+      parameter(nlabels=506,nfns=222,nsparameters=34,nelabels=36,
      *     nconstants=10,nefns=48,nwfns=62,nwlabels=97,ntrgfns=89)
 
       integer, save ::
@@ -862,13 +862,13 @@
      8 'sprt' , 'list' , 'acol' , 'dcol'   , 'wcol'  ,
      9 'tcol' , 'lfsz' , 'zwid' , 'psxperp', 'expl'  ,
      * 'exps' , 'mdims', 'itoe' , 'rtoe'   , 'stoe'  /
-      data fns(201:223) /
+      data fns(201:222) /
      1 'trigmesh', 'earox', 'earoy', 'earow', 'nice' ,
      2 'glsz' , 'mpsi' , 'fpsi' , 'rpsi'   , 'etal'  ,
      3 'fcol' , 'bold' , 'rmaj' , 'f.imp'  , 'f.omp' ,
      4 'f.t'  , 'sumft', 't_xy' , 'icse'   , 'fteq'  ,
-     5 'sync' , 'help' , 'dflt' /
-      data wlabels(1:97) /
+     5 'sync' , 'dflt' /
+      data wlabels /
      1 'wallarea', 'ei'      , 'wallflux', 'wallhflx', 'r1'      ,
      2 'r2'      , 'z1'      , 'z2'      , 'walltemp', 'plathick',
      3 'cooltemp', 'vaprtemp', 'north'   , 'south'   , 'west'    ,
@@ -889,7 +889,7 @@
      8 'iwle'    , 'iwge'    , 'iswle'   , 'iswge'   , 'c_cp_b4' ,
      9 'cp_b4'   , 'kappa_a5', 'kappapa5', 'ckappaa5', 'ckapppa5',
      * 'iwne'    , 'iswne'   /
-      data wdimensions(1:97) /
+      data wdimensions /
      1 1,       2,      2,      1,      1,
      2 1,       1,      1,      1,      1,
      3 1,       1,      1,      1,      1,
@@ -1016,6 +1016,17 @@
      5 'Coating Kappa_perp A5 polynomial factor (W/m/K^{5})',
      6 'iwne',
      7 'iswne'/
+      data efns /
+     1 'edims', 'sumt' , 'esurf', 'eabs' , 'esumz',
+     2 'em+'  , 'em-'  , 'em*'  , 'em/'  , 'rem+' ,
+     3 'rem-' , 'rem*' , 'rem/' , 'rem**', 'edrop',
+     4 'edup' , 'eswap', 'eover', 'elist', 'esel' ,
+     5 'ezsel', 'emmin', 'emmax', 'remmi', 'remma',
+     6 'emlt' , 'emle' , 'emeq' , 'emne' , 'emgt' ,
+     7 'emge' , 'elog' , 'eln'  , 'esqrt', 'eexp' ,
+     8 'ezrng', 'echs' , 'etos' , 'epos' , 'evac' ,
+     9 'echor', 'echbx', 'echvl', 'echmp', 'ecam' ,
+     * 'eoutp', 'eprt' , 'eavg'/
       data wfns /
      1 'wall' , 'wall_ank', 'logw' , 'linw' , 'logxw',
      2 'linxw', 'plwl'    , 'sumw' , 'intw' , 'intw*',

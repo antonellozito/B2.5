@@ -9,8 +9,6 @@ C =====================================================================
      , , only : cvIx, cvIy
       use b2mod_b2plot_debug
       use b2mod_graphics
-      use b2mod_b2plot_py
-     , , only : b2py_active, b2py_tag
       implicit none
       type(mapping) :: mpg
       type(geometry) :: geo
@@ -277,7 +275,6 @@ cxpb Do not plot dead cells in physical domain
             call plcol(ici)
             call plfill(n,xbox,ybox)
 #else
-            if (b2py_active) call b2py_tag(1,iCv,work(iCv))
             call sfsgfa(xbox,ybox,n,dst,nst,ind,nnd,ici)
 #endif
           endif

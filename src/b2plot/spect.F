@@ -3051,8 +3051,8 @@ C-----------------------------------------------------------------------
       real (kind=R8) ::
      *   ea(1:mpg%nCv)
       integer err,i0,k,n
-      integer, parameter :: nblock=20   ! points of one SPEC call at most
-c                                         (E3SPLN: NOUT)
+c     points of one SPEC call at most (E3SPLN: NOUT)
+      integer, parameter :: nblock=20
       integer len_of_digits
       character extension*3,filename*256,MIE*2,MIR*2,MIC*2,stmp*256
       character textwvl*24, hlp_frm*24
@@ -3064,9 +3064,7 @@ c     initialising
       nc=nint(zn(is))
       wl=iwl*1.0_R8
       dwl=idwl*1.0_R8
-      nz=size(elements)
-c     the blocks selected (at most all of a file) and a zero after them
-      nz=NSTORE+1
+      nz=NSTORE+1   ! the blocks selected and a zero after them
       allocate(iae(nz),iar(nz),iac(nz))
 c      if(.not.open_file(99,'source.location',
 c    &     'data.local/adas|modules/adas')) return

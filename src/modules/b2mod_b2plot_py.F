@@ -14,8 +14,6 @@ c Channel opened by gopks of the NCAR replacement (closed by gclks)
       integer, save :: b2py_unit = -1
       integer(kind=b2py_i1), allocatable, save :: gbuf(:)
       integer, save :: gnbuf = 0, gop = 0
-      integer, save :: b2py_tag_kind = 0, b2py_tag_index = 0
-      real (kind=R8), save :: b2py_tag_value = 0.0_R8
 
       contains
 
@@ -166,17 +164,6 @@ c Make room for n more bytes in the payload buffer
       return
       end subroutine b2py_put_r4
 
-      subroutine b2py_put_r8(x)
-      implicit none
-      real (kind=R8), intent(in) :: x
-      integer(kind=b2py_i1) :: mold
-      if (.not.b2py_active) return
-      call b2py_reserve(8)
-      gbuf(gnbuf+1:gnbuf+8) = transfer(x, mold, 8)
-      gnbuf = gnbuf+8
-      return
-      end subroutine b2py_put_r8
-
       subroutine b2py_put_i4v(n,a)
       implicit none
       integer, intent(in) :: n, a(*)
@@ -242,235 +229,30 @@ c Output primitives mark the current frame as drawn
       return
       end subroutine b2py_end
 
-c Informative (1) or warning (2) text for the Python graphics
-      subroutine b2py_message(level,text)
-      implicit none
-      integer, intent(in) :: level
-      character*(*), intent(in) :: text
-      if (.not.b2py_active) return
-      call b2py_begin(6)
-      call b2py_put_i4(level)
-      call b2py_put_str(text)
-      call b2py_end
-      return
-      end subroutine b2py_message
-
-c Pending cell tag for the next FILL (1 B2 cell, 2 EIRENE triangle,
-c 3 wall segment, 4 target element)
-      subroutine b2py_tag(kind,index,value)
-      implicit none
-      integer, intent(in) :: kind, index
-      real (kind=R8), intent(in) :: value
-      b2py_tag_kind = kind
-      b2py_tag_index = index
-      b2py_tag_value = value
-      return
-      end subroutine b2py_tag
-
 c Handshake at the end of a command batch
-      subroutine b2py_sync(id,depths,toplabel,topnz)
+      subroutine b2py_sync(id)
       implicit none
-      integer, intent(in) :: id, depths(7), topnz
-      character*(*), intent(in) :: toplabel
+      integer, intent(in) :: id
       if (.not.b2py_active) return
       call b2py_begin(3)
       call b2py_put_i4(id)
-      call b2py_put_i4v(7,depths)
-      call b2py_put_str(toplabel)
-      call b2py_put_i4(topnz)
       call b2py_end
       call b2py_flush
       return
       end subroutine b2py_sync
 
-c Page and panel description, sent by init_page
-      subroutine b2py_page_meta(title,linlog,physical,aspect,colorbar)
+c Page title and size, sent by init_page
+      subroutine b2py_page_meta(title)
       use b2mod_graphics
       implicit none
       character*(*), intent(in) :: title
-      integer, intent(in) :: linlog
-      logical, intent(in) :: physical, aspect, colorbar
       if (.not.b2py_active) return
       call b2py_begin(11)
       call b2py_put_str(title)
-      call b2py_put_str(xlabel)
-      call b2py_put_str(ylabel)
-      call b2py_put_str(extralabel)
-      call b2py_put_str(globalheader)
-      call b2py_put_i4(linlog)
-      call b2py_put_i4(merge(1,0,physical))
-      call b2py_put_i4(merge(1,0,aspect))
-      call b2py_put_i4(merge(1,0,colorbar))
-      call b2py_put_i4(ix_page)
-      call b2py_put_i4(iy_page)
-      call b2py_put_i4(nx_page)
-      call b2py_put_i4(ny_page)
       call b2py_put_r4(xwidth)
       call b2py_put_r4(yheight)
-      call b2py_put_r4(xlo)
-      call b2py_put_r4(xhi)
-      call b2py_put_r4(ylo)
-      call b2py_put_r4(yhi)
       call b2py_end
       return
       end subroutine b2py_page_meta
-
-c Print the b2plot catalogue and send CATALOG to the Python graphics
-      subroutine b2py_help_catalog
-      use b2mod_b2plot_help
-      implicit none
-      integer, parameter :: ncat = 9
-      character*24 catname(ncat)
-      character*64 desc
-      integer icat, i, n
-      data catname / 'Matrix quantities', 'Matrix functions',
-     . 'Eirene quantities', 'Eirene functions', 'Wall quantities',
-     . 'Wall functions', 'Target functions', 'Parameters',
-     . 'Constants' /
-
-      if (b2py_active) then
-        call b2py_begin(5)
-        call b2py_put_i4(ncat)
-      end if
-      do icat = 1, ncat
-        n = b2py_help_size(icat)
-        write(*,'(/,a,a,i4,a)') trim(catname(icat)),' (',n,')'
-        if (b2py_active) then
-          call b2py_put_str(catname(icat))
-          call b2py_put_i4(n)
-        end if
-        do i = 1, b2py_help_last(icat)
-          if (len_trim(b2py_help_name(icat,i)).eq.0) cycle
-          desc = b2py_help_desc(icat,i)
-          write(*,'(2x,a8,i3,2x,a)') b2py_help_name(icat,i),
-     .     b2py_help_dim(icat,i), trim(desc)
-          if (b2py_active) then
-            call b2py_put_str(b2py_help_name(icat,i))
-            call b2py_put_str(desc)
-            call b2py_put_i4(b2py_help_dim(icat,i))
-          end if
-        end do
-      end do
-      if (b2py_active) then
-        call b2py_end
-        call b2py_flush
-      end if
-      return
-      end subroutine b2py_help_catalog
-
-c Number of array entries of catalogue category icat
-      integer function b2py_help_last(icat)
-      use b2mod_b2plot_help
-      implicit none
-      integer, intent(in) :: icat
-      select case (icat)
-      case (1)
-        b2py_help_last = nlabels
-      case (2)
-        b2py_help_last = nfns
-      case (3)
-        b2py_help_last = nelabels
-      case (4)
-        b2py_help_last = nefns
-      case (5)
-        b2py_help_last = nwlabels
-      case (6)
-        b2py_help_last = nwfns
-      case (7)
-        b2py_help_last = ntrgfns
-      case (8)
-        b2py_help_last = nsparameters
-      case default
-        b2py_help_last = nconstants
-      end select
-      return
-      end function b2py_help_last
-
-c Number of non-blank names of catalogue category icat
-      integer function b2py_help_size(icat)
-      implicit none
-      integer, intent(in) :: icat
-      integer i
-      b2py_help_size = 0
-      do i = 1, b2py_help_last(icat)
-        if (len_trim(b2py_help_name(icat,i)).gt.0)
-     .   b2py_help_size = b2py_help_size+1
-      end do
-      return
-      end function b2py_help_size
-
-      character*8 function b2py_help_name(icat,i)
-      use b2mod_b2plot_help
-      implicit none
-      integer, intent(in) :: icat, i
-#ifndef WG_TODO
-c Commands compiled out of b2plot.F on these grids: not listed
-      character*8, parameter :: absent(19) = (/ 'bvis    ',
-     . 'niso    ', 'lix     ', 'liy     ', 'rix     ', 'riy     ',
-     . 'bix     ', 'biy     ', 'tix     ', 'tiy     ', 'crx     ',
-     . 'cry     ', 'saw     ', 'oson    ', 'uedgegrd', 'trgnorth',
-     . 'trgsouth', 'trgwest ', 'trgeast ' /)
-#endif
-      select case (icat)
-      case (1)
-        b2py_help_name = labels(i)
-      case (2)
-        b2py_help_name = fns(i)
-      case (3)
-        b2py_help_name = elabels(i)
-      case (4)
-        b2py_help_name = efns(i)
-      case (5)
-        b2py_help_name = wlabels(i)
-      case (6)
-        b2py_help_name = wfns(i)
-      case (7)
-        b2py_help_name = trgfns(i)
-      case (8)
-        b2py_help_name = sparameters(i)
-      case default
-        b2py_help_name = constant_name(i)
-      end select
-#ifndef WG_TODO
-      if (any(absent.eq.b2py_help_name)) b2py_help_name = ' '
-#endif
-      return
-      end function b2py_help_name
-
-      character*64 function b2py_help_desc(icat,i)
-      use b2mod_b2plot_help
-      implicit none
-      integer, intent(in) :: icat, i
-      select case (icat)
-      case (1)
-        b2py_help_desc = descriptions(i)
-      case (3)
-        b2py_help_desc = edescriptions(i)
-      case (5)
-        b2py_help_desc = wdescriptions(i)
-      case (9)
-        write(b2py_help_desc,'(1pe14.7)') constant_value(i)
-      case default
-        b2py_help_desc = ' '
-      end select
-      return
-      end function b2py_help_desc
-
-      integer function b2py_help_dim(icat,i)
-      use b2mod_b2plot_help
-      implicit none
-      integer, intent(in) :: icat, i
-      select case (icat)
-      case (1)
-        b2py_help_dim = dimensions(i)
-      case (3)
-        b2py_help_dim = edimensions(i)
-      case (5)
-        b2py_help_dim = wdimensions(i)
-      case default
-        b2py_help_dim = 0
-      end select
-      return
-      end function b2py_help_dim
 
       end module b2mod_b2plot_py
