@@ -8,7 +8,6 @@ Added b2mod_growth_guard for local nonlinear iteration safeguards
 Added b2mod_chord_interp for interpolation of fields onto arbitrary (R,Z) and along chords
 Added b2mod_chord_interp_tri for interpolation of Eirene triangle quantities onto chords
 Added b2mod_chords and cdfchord producing the chord output file b2chords.nc
-Added b2mod_b2plot_gui, the binary message channel of b2plot to the b2plot.py GUI
-Renamed b2mod_b2plot_gui to b2mod_b2plot_py and b2plot/gui/ncar_gui.F to b2plot/py/ncar_py.F (shared by the b2plot.py command line and GUI)
+Added b2mod_b2plot_py, the binary message channel of b2plot to its Python graphics
 Added conv_history_cdf.F (convert), the conversion of the history files by b2us; b2mod_movies uses b2mod_switches (create_cdf_b2movies_fields and create_cdf_eirenemovies_fields, the fields of b2movies.nc and eirenemovies.nc shared by cdfmovie, b2co_movies_cdf and b2us)
 Added b2mod_umfpack as new optional matrix solver

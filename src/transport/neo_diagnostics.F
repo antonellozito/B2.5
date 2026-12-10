@@ -482,11 +482,8 @@
             denr(nsl-1,0)=tfluxav(state%dv%ne,mpg,geo,iFp)/1.0e19_R8
           end if
 
-*   ..thermodynamic forces: central differences with the outer flux
-*     tube, for the last closed tube with the part of the outer tube next
-*     to the closed surfaces taken at the separatrix (rhomax); where that
-*     average is not positive (no such part, as for a divertor leg tube,
-*     or no outer tube found), one-sided with the tube itself
+*   ..thermodynamic forces: central differences with the outer tube (its
+*     part at the separatrix for the last closed one), else one-sided
           do ispecies=0,nsl-1
             do istate=0,ncl(ispecies)-1
               if (denr(ispecies,istate).le.0.0_R8 .or.

@@ -48,42 +48,6 @@ c       call gslwsc_d(1.0_R8)
 #endif
       return
       end subroutine pltoutline
-c
-c Sense of the poloidal field (geo%signmf) where the geometry leaves it
-c zero, as init_geometry does not run in b2plot: the formula of
-c init_geometry, with the core cells (region 1) as the closed surfaces
-      subroutine plot_signmf
-      use b2mod_types
-      use b2us_data
-      implicit none
-      real (kind=R8) :: r0, z0, t0, s
-      integer :: iCv
-
-      if (geo%signmf.ne.0.0_R8) return
-      r0 = 0.0_R8
-      z0 = 0.0_R8
-      t0 = 0.0_R8
-      do iCv = 1, mpg%nCi
-        if (mpg%cvReg(iCv).ne.1) cycle
-        r0 = r0+geo%cvX(iCv)*geo%cvHx(iCv)
-        z0 = z0+geo%cvY(iCv)*geo%cvHx(iCv)
-        t0 = t0+geo%cvHx(iCv)
-      end do
-      if (t0.le.0.0_R8) then
-        geo%signmf = sign(1.0_R8,geo%cvEb(1,0))
-        return
-      end if
-      r0 = r0/t0
-      z0 = z0/t0
-      s = 0.0_R8
-      do iCv = 1, mpg%nCi
-        if (mpg%cvReg(iCv).ne.1) cycle
-        s = s-(geo%cvX(iCv)-r0)*geo%cvEb(iCv,1)
-     .       +(geo%cvY(iCv)-z0)*geo%cvEb(iCv,0)
-      end do
-      geo%signmf = sign(1.0_R8,s)
-      return
-      end subroutine plot_signmf
 
 c (R,Z) direction of the arrow of cell iCv for the poloidal and radial
 c components ax and ay (used by plot_arrows): x along the poloidal

@@ -342,8 +342,7 @@
      1   reserve_bottom*YSIZE+YPOS,
      2   (1.0_R4-reserve_top)*YSIZE+YPOS,
      2   XLO,XHI,YLO,YHI,LINLOG)
-      if (b2py_active) call b2py_page_meta(title,linlog,physical,
-     . aspect.and.want_aspect,colorbar)
+      if (b2py_active) call b2py_page_meta(title)
       if(noax.gt.0) then
         CALL GASETI('LTY',1) ! ====> use PLCHHQ for drawing labels
         CALL LABMOD(FMTX,FMTY,NFMTX,NFMTY,
