@@ -370,6 +370,7 @@ FPATH := ${VPATH}
 VPATH += :${SRCDIR}/test
 VPATH += :${SRCDIR}/ids
 VPATH += :${SRCDIR}/ids/archive
+VPATH += :${SRCDIR}/b2plot/py
 FFPATH += :${SRCDIR}/ids
 FFPATH += :${SRCDIR}/modules
 FFPATH += :${SRCDIR}/user
@@ -460,6 +461,8 @@ endif
 
 GEEXE = ${patsubst %.exe, ${OBJDIR}/%.exe, ${PROG_GE}}
 GREXE = ${patsubst %.exe, ${OBJDIR}/%.exe, ${PROG_GR}}
+PYEXE = ${patsubst %.exe, ${OBJDIR}/python/%.exe, ${PROG_GE} ${PROG_GR}}
+PYOBJS = ${OBJDIR}/ncar_py.o
 XDEXE = ${patsubst %.exe, ${OBJDIR}/%.exe, ${PROG_XD}}
 MNEXE = ${patsubst %.exe, ${OBJDIR}/%.exe, ${PROG_MN}}
 AMEXE = ${patsubst %.exe, ${OBJDIR}/%.exe, ${PROG_AM}}
@@ -504,6 +507,9 @@ ALL: ${GEEXE} ${GREXE}
 else
 $(warning B2.5 graphical post-processing programs will not be compiled because NCARG_ROOT is not defined.)
 endif
+# Python graphics variants of the same programs, always built
+DEFAULT: ${PYEXE}
+ALL: ${PYEXE}
 ifdef MDSPLUS_DIR
 DEFAULT: ${MDEXE}
 ALL: ${MDEXE}
@@ -1138,6 +1144,12 @@ ${GEEXE}: ${OBJDIR}/%.exe: ${OBJDIR}/%.o ${OBJDIR}/libb2.a ${MNEXTRA} ${MAKES}
 ${GREXE}: ${OBJDIR}/%.exe: ${OBJDIR}/%.o ${OBJDIR}/libb2.a ${MAKES}
 	${LD} ${LDOPTS} ${LPOPTS} ${FFLAGSEXTRA} -o $@ ${OBJDIR}/$*.o ${OBJDIR}/libb2.a ${GRLIBES} ${LDLIBES} ${LDOPTSend}
 
+${PYEXE}: ${OBJDIR}/python/%.exe: ${OBJDIR}/%.o ${PYOBJS} ${OBJDIR}/libb2.a ${MNEXTRA} ${MAKES}
+	@mkdir -p ${OBJDIR}/python
+	${LD} ${LDOPTS} ${LPOPTS} ${FFLAGSEXTRA} -o $@ ${OBJDIR}/$*.o ${PYOBJS} ${OBJDIR}/libb2.a ${EIRLIBS} ${PLLIBES} ${LDLIBES} ${LDOPTSend}
+
+${OBJDIR}/ncar_py.o: ${OBJDIR}/b2mod_b2plot_py.${MOD} ${OBJDIR}/b2mod_subsys.${MOD} ${OBJDIR}/b2mod_types.${MOD}
+
 ${XDEXE}: ${OBJDIR}/%.exe: ${OBJDIR}/%.o ${OBJDIR}/libb2.a ${MNEXTRA} ${OBJDIR}/libsolps4.a ${MAKES}
 	${LD} ${LDOPTS} ${LPOPTS} ${FFLAGSEXTRA} -o $@ ${OBJDIR}/$*.o ${OBJDIR}/libb2.a ${EIRLIBS} ${OBJDIR}/libsolps4.a ${LDLIBES} ${LDEXTRA} ${LDOPTSend}
 
@@ -1314,6 +1326,7 @@ ${OBJDIR}/parmmod.o: ${OBJDIR}/precision.o
 clean :
 	-mkdir ${OBJDIR}/.delete
 	-mv -i ${OBJDIR}/*.o ${OBJDIR}/*.f ${OBJDIR}/*.f90 ${OBJDIR}/*.a ${OBJDIR}/*.exe ${SRCDIR}/include/git_version_B25.h ${OBJDIR}/LISTOBJ ${OBJDIR}/dependencies ${OBJDIR}/mpiversion.mk ${OBJDIR}/.delete > /dev/null 2>&1
+	-mv -i ${OBJDIR}/python ${OBJDIR}/.delete > /dev/null 2>&1
 ifneq (${MOD},o)
 	-mv -i ${OBJDIR}/*.${MOD} ${OBJDIR}/.delete > /dev/null 2>&1
 endif
