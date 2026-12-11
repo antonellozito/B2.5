@@ -38,6 +38,7 @@
 *       B2MNDR_0 - Main driver routine initialisation.
 *       B2MNDR_1 - Main driver routine.
 *       B2MNDR_2 - Main driver routine finalisation.
+*       B2MNDR_XERRAB - Writes b2fplasma when an error stops the run.
 *       B2MNDS - Initialisation.
 *       B2MNDT - Time stepping.
 *       B2MW* - Monitoring of the calculation.
