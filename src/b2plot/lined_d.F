@@ -6,6 +6,9 @@
       real (kind=R8) :: xa,xb,ya,yb
       real (kind=R4) :: xas,xbs,yas,ybs
 
+*   ..no segment to a value that is not finite (NaN of an error)
+      if (.not.(abs(xa).le.huge(xa).and.abs(xb).le.huge(xb).and.
+     &          abs(ya).le.huge(ya).and.abs(yb).le.huge(yb))) return
       xas=real(min(1e30_R8,max(-1e30_R8,xa)),R4)
       xbs=real(min(1e30_R8,max(-1e30_R8,xb)),R4)
       yas=real(min(1e30_R8,max(-1e30_R8,ya)),R4)
@@ -55,13 +58,17 @@ c      write(*,*) 'lined: ',xas,yas,xbs,ybs
       real (kind=R4) :: xas,yas
       integer is
 
+*   ..no point at a value that is not finite (NaN of an error)
+      if (.not.(abs(xa).le.huge(xa).and.abs(ya).le.huge(ya))) return
       xas=real(min(1e30_R8,max(-1e30_R8,xa)),R4)
       yas=real(min(1e30_R8,max(-1e30_R8,ya)),R4)
       if((xas.lt.xlo).or.(xas.gt.xhi).or.
      3   (yas.lt.ylo).or.(yas.gt.yhi)) return
-      if(.not.logy.or.(yas.gt.0.0_R4)) then
-        call gsmk(is)
-        call gpm(1,xas,yas)
-      endif
+      if((logx.and.xas.le.0.0_R4).or.(logy.and.yas.le.0.0_R4)) return
+c GKS markers take log10 coordinates on log axes, as the SET window
+      if(logx) xas=log10(xas)
+      if(logy) yas=log10(yas)
+      call gsmk(is)
+      call gpm(1,xas,yas)
       return
       end subroutine grpts_d
