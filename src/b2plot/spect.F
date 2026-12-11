@@ -67,7 +67,7 @@ C
             zmin=min(zmin,drcofi(iCv))
             zmax=max(zmax,drcofi(iCv))
             dspec(iCv,is)=state%dv%ne(iCv)*state%pl%na(iCv,is)*
-     1         1.0e-6_R8*10.0_R8**drcofi(itmax)/4.0_R8/pi
+     1         1.0e-6_R8*10.0_R8**drcofi(iCv)/4.0_R8/pi
           enddo
           write(*,*) 'is,zmin,zmax ',is,zmin,zmax
           if (iz1.eq.iz0) write(*,'()')
@@ -212,7 +212,8 @@ cc    -------------------------------------------------------------------------
          write(*,*) count,wla(count),CWAVEL(count)
          if (abs(wl-wla(count)) .le. dwl) then
             if (streql(CTYPE(count),'EXCIT')) then
-               if (streql(MIE,CINDM(count))) then
+               if (streql(MIE,CINDM(count)) .and.
+     &             countEX.lt.id) then
                   IBSELAE(countEX)=count
                   countEX=countEX+1
                   write(*,*)
@@ -222,7 +223,8 @@ cc    -------------------------------------------------------------------------
                endif
             endif
             if (streql(CTYPE(count),'RECOM')) then
-               if (streql(MIR,CINDM(count))) then
+               if (streql(MIR,CINDM(count)) .and.
+     &             countRE.lt.id) then
                   IBSELAR(countRE)=count
                   countRE=countRE+1
                   write(*,*)
@@ -232,7 +234,8 @@ cc    -------------------------------------------------------------------------
                endif
             endif
             if (streql(CTYPE(count),'CHEXC')) then
-               if (streql(MIC,CINDM(count))) then
+               if (streql(MIC,CINDM(count)) .and.
+     &             countCE.lt.id) then
                   IBSELAC(countCE)=count
                   countCE=countCE+1
                   write(*,*)
@@ -391,14 +394,8 @@ cc    -------------------------------------------------------------------------
       count=1
       do while (IBSELAR(count) .ne. 0)
          index=IBSELAR(count)
-c         do cc=1,dim
-c            if (TE(cc) .lt. LOT(index)) then
-c               locTE(cc)=LOT(index)
-c           else
-c               locTE(cc)=TE(cc)
-c           endif
-c         enddo
-         call SPEC(index,IZIN,IZ0IN,dim,locTE,NE,
+c     recombination and charge exchange at the cell temperature
+         call SPEC(index,IZIN,IZ0IN,dim,TE,NE,
      &             WL,PECA(1:dim),LTRNG,LDRNG,TITLX,IRCODE)
          do cc=1,dim
             PECR(cc)=PECR(cc)+PECA(cc)
@@ -409,14 +406,7 @@ c         enddo
       count=1
       do while (IBSELAC(count) .ne. 0)
          index=IBSELAC(count)
-c         do cc=1,dim
-c            if (TE(cc) .lt. LOT(index)) then
-c               locTE(cc)=LOT(cc)
-c            else
-c               locTE(cc)=TE(cc)
-c            endif
-c         enddo
-         call SPEC(index,IZIN,IZ0IN,dim,locTE,NE,
+         call SPEC(index,IZIN,IZ0IN,dim,TE,NE,
      &             WL,PECA(1:dim),LTRNG,LDRNG,TITLX,IRCODE)
          do cc=1,dim
             PECC(cc)=PECC(cc)+PECA(cc)
@@ -3053,12 +3043,16 @@ C-----------------------------------------------------------------------
      *   wl,dwl
       integer iCv,is
       integer ic,nc,nz,iwl,idwl
+#     include "emissivity.dimensions"
       integer, allocatable, save :: iae(:),iar(:),iac(:)
       real (kind=R8) ::
-     *   lNe(1),lNi(1),lNi1(1),lNH(1),lTe(1),e(1),p(1)
+     *   lNe(maxdim),lNi(maxdim),lNi1(maxdim),lNH(maxdim),lTe(maxdim),
+     *   e(maxdim),p(maxdim)
       real (kind=R8) ::
      *   ea(1:mpg%nCv)
-      integer err
+      integer err,i0,k,n
+c     points of one SPEC call at most (E3SPLN: NOUT)
+      integer, parameter :: nblock=20
       integer len_of_digits
       character extension*3,filename*256,MIE*2,MIR*2,MIC*2,stmp*256
       character textwvl*24, hlp_frm*24
@@ -3070,7 +3064,7 @@ c     initialising
       nc=nint(zn(is))
       wl=iwl*1.0_R8
       dwl=idwl*1.0_R8
-      nz=size(elements)
+      nz=NSTORE+1   ! the blocks selected and a zero after them
       allocate(iae(nz),iar(nz),iac(nz))
 c      if(.not.open_file(99,'source.location',
 c    &     'data.local/adas|modules/adas')) return
@@ -3092,15 +3086,24 @@ c  a standard database file may be present
      &                  extension,filename,mie,mir,mic,err)
           call GetIBSEL(wl,dwl,mie,mir,mic,nz,iae,iar,iac,err)
         end if
-        do iCv=1,mpg%nCv
-          lNe(1)=state%dv%ne(iCv)/1.0e6_R8
-          lNi(1)=state%pl%na(iCv,is)/1.0e6_R8
-          lNi1(1)=state%pl%na(iCv,is+1)/1.0e6_R8
-          lNH(1)=NH(iCv)/1.0e6_R8
-          lTe(1)=state%pl%te(iCv)/eV
+c     the cells in blocks (SPEC interpolates a block at once)
+        do i0=1,mpg%nCv,nblock
+          n=min(nblock,mpg%nCv-i0+1)
+          do k=1,n
+            iCv=i0+k-1
+            lNe(k)=state%dv%ne(iCv)/1.0e6_R8
+            lNi(k)=state%pl%na(iCv,is)/1.0e6_R8
+            lNi1(k)=0.0_R8
+            if (is+1.lt.state%ns) lNi1(k)=state%pl%na(iCv,is+1)/1.0e6_R8
+            lNH(k)=NH(iCv)/1.0e6_R8
+            lTe(k)=state%pl%te(iCv)/eV
+          enddo
           call GetEmissivity(nz,iae,iar,iac,
-     &     lNe(1),lNi(1),lNi1(1),lNH(1),lTe(1),1,e(1),p(1))
-          ea(iCv)=e(1)/(4.0_R8*PI)*1.0e6_R8
+     &     lNe,lNi,lNi1,lNH,lTe,n,e,p)
+          do k=1,n
+            iCv=i0+k-1
+            ea(iCv)=e(k)/(4.0_R8*PI)*1.0e6_R8
+          enddo
         enddo
       endif
       call copy(ea,1.0_R8,1,textbl)
