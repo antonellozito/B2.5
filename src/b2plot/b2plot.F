@@ -33,6 +33,16 @@ c 2002-09-11: logic revised
       use b2mod_boundary_namelist
       use b2mod_neutrals_namelist
       use b2mod_neoclassical
+      use b2mod_b2mrel
+     & , only : alloc_b2mod_mrel, dealloc_b2mod_mrel
+      use b2mod_b2zhco
+     & , only : alloc_b2mod_zhco, dealloc_b2mod_zhco,
+     &          alloc_b2mod_zhco_amfact, amfact
+      use b2mod_zhfrtf
+     & , only : alloc_b2mod_zhfrtf, alloc_b2mod_zhfrtf_df,
+     &          dealloc_b2mod_zhfrtf, dealloc_b2mod_zhfrtf_df
+      use b2mod_frtf_nccorr
+     & , only : alloc_b2mod_frtf_nccorr, dealloc_b2mod_frtf_nccorr
       use b2mod_b2cmfs
       use b2mod_b2cmpa
       use b2mod_ranges
@@ -141,6 +151,8 @@ c
       real (kind=R8), allocatable :: emach(:,:)
 #endif
       real (kind=R8), parameter :: eps = 1.0e-60_R8
+*   ..atomic mass unit (kg), for the EIRENE species masses
+      real (kind=R8), parameter :: amu = 1.0e-3_R8/avogr
       real (kind=R8) ::
      1   vappr_a, vappr_b, sput_frc, sput_phys,
      2   stick_coef, plate_kb, plate_ka,
@@ -160,6 +172,7 @@ c
       integer ntstepcdf, istepcdf
 #endif
       integer lucdf
+      integer nnucl_tral, zmaxmax
       integer itmp, istart, iend, ns,
      * sput_src, refl_model, sput_phys_model,
      * sput_chem_model, sput_phys_col
@@ -171,6 +184,7 @@ c
       integer nxtl, nxtr
       character*512 textline, save_textline(10)
       character*8 cval
+      character*3 chns
       character*1 cc
       character*256 sval
       character*256 description
@@ -574,7 +588,7 @@ c 0 15 30 45 55 65 75 80 85 degree impact
       end do
       call alloc_b2mod_elements(ns, zn, am)
       call alloc_b2mod_tallies(mpg%nnreg, ns)
-c calculate additional fluxes (fhj, fhp, fht)
+c calculate additional fluxes (fhj, fhp), fht as read from b2fplasma
       call ipgetr ('b2news_BoRiS', switch%BoRiS)
       call b2xpni (mpg%nCv, ns, state%pl%na, state%dv%ni)
       call b2xpen (mpg%nCv, mpg%nFc, ns, mpg, switch,
@@ -582,7 +596,7 @@ c calculate additional fluxes (fhj, fhp, fht)
      2 state%dv%fch, state%dv%fhe, state%dv%fhi, state%dv%fhn,
      3 state%rt%rpt, state%pl%te, state%pl%ti, state%pl%tn,
      4 state%pl%po, state%dv%fhm, state%dv%fhp,
-     5 state%dv%fhj, state%dv%fht)
+     5 state%dv%fhj, wrkf2)
 c calculate divergences of the various fluxes
       do is=0,ns-1
         call div(mpg%nCv, mpg%nFc, mpg, state%dv%fna(1,0,is),
@@ -779,7 +793,7 @@ c alternative (failed) calculation of energy balance (elegant, but flawed)
       do is = 0, state%ns-1
         call calcflow(mpg%nCv,mpg%nFc,mpg%nVx,switch%b2npmo_discr_meth,
      &   geo,mpg,state%pl%ua(:,is),state%dv%fna_fcor(:,:,is),
-     &   state%co%cvsahz(:,:,is),state%dv%fmo(:,:,is),flf,flv)
+     &   state%co%cvsahz(:,:,is),wrkf2,flf,flv)
         call diff(mpg%nCv, mpg%nFc, mpg%nVx, 0, geo, mpg,
      &   state%pl%ua(:,is), wrkv, wrkf2)
         state%co%cvsahz_eff(:,:,is)  = -flv/(wrkf2 + eps)
@@ -856,6 +870,29 @@ c
      > call alloc_b2mod_diag(mpg%nCv,mpg%nFc,ns,mpg%nnreg(0),nstra,natm,
      >                       switch)
       call alloc_b2mod_user(geo,mpg,ns,nlim,nmol,switch)
+c Zhdanov variables, allocated as in b2mndr_0
+      if (switch%Zhdanov_closure.eq.1) then
+        call b2trnu (ns, nnucl_tral, zmaxmax)
+        call xertst (nnucl_tral.eq.nspecies,
+     &   'Error while building isonuclear sequences!')
+        call alloc_b2mod_mrel(nspecies, zmaxmax, ns)
+        call alloc_b2mod_zhco(nspecies, mpg%nCv)
+        call alloc_b2mod_zhfrtf(mpg%nCv, ns)
+        call alloc_b2mod_frtf_nccorr(mpg%nCv, ns)
+        if (switch%zh_dist_fun.eq.1) then
+          call alloc_b2mod_zhfrtf_df(mpg%nCv, ns)
+        endif
+        call alloc_b2mod_zhco_amfact(nspecies)
+        amfact(0:nspecies-1) = 1.0_R8
+        if (switch%amfact_on.ne.0) then
+          do is = 0, nspecies-1
+            write (chns,'(i3.3)') is
+            call ipgetr ('b2tral_amfact_'//chns, amfact(is))
+          enddo
+        endif
+        if (switch%Zhdanov_nc.eq.1)
+     >   call xerrab ('b2plot does not support b2tral_Zhdanov_nc 1')
+      endif
       if (nomp.gt.0) then
         allocate(dsomp(nomp),wdomp(nomp))
         call set_distances(mpg,geo,nomp,omp,icsepomp-1,dsomp,wdomp)
@@ -878,7 +915,9 @@ c
      & call b2stel (mpg%nCv, mpg%nFc, state%ns, ismain,
      & switch, geo, mpg, state%pl, state%dv, state%rt,
      & state%rtw, state%srw)
-      call b2sihs_ (mpg%nCv, mpg%nFc, mpg%nVx, state%ns,
+      if (switch%Zhdanov_closure.eq.1) call zhdanov_coefficients
+      if (b2fplasma_version.lt.'03.002.001')
+     & call b2sihs_ (mpg%nCv, mpg%nFc, mpg%nVx, state%ns,
      & switch, geo, mpg, ismain,
      & state%dv%fac_ExB, state%dv%lnlam, state%pl%na, state%pl%ua,
      & state%dv%ue, state%pl%te, state%pl%ti, state%pl%tn,
@@ -1087,11 +1126,11 @@ c
             DO IS = 1, NATMI
               IF (pdena(IS,I).gt.0.0_R8) then
                 vxa(IS,I) = vxdena(IS,I)/pdena(IS,I)/
-     .                      (nmassa(IS)*mp*1000.0_R8)/100.0_R8
+     .                      (nmassa(IS)*amu*1000.0_R8)/100.0_R8
                 vya(IS,I) = vydena(IS,I)/pdena(IS,I)/
-     .                      (nmassa(IS)*mp*1000.0_R8)/100.0_R8
+     .                      (nmassa(IS)*amu*1000.0_R8)/100.0_R8
                 vza(IS,I) = vzdena(IS,I)/pdena(IS,I)/
-     .                      (nmassa(IS)*mp*1000.0_R8)/100.0_R8
+     .                      (nmassa(IS)*amu*1000.0_R8)/100.0_R8
               ELSE
                 vxa(IS,I) = 0.0_R8
                 vya(IS,I) = 0.0_R8
@@ -1111,11 +1150,11 @@ c
             DO IS = 1, NMOLI
               IF (pdenm(IS,I).gt.0.0_R8) then
                 vxm(IS,I) = vxdenm(IS,I)/pdenm(IS,I)/
-     .                      (nmassm(IS)*mp*1000.0_R8)/100.0_R8
+     .                      (nmassm(IS)*amu*1000.0_R8)/100.0_R8
                 vym(IS,I) = vydenm(IS,I)/pdenm(IS,I)/
-     .                      (nmassm(IS)*mp*1000.0_R8)/100.0_R8
+     .                      (nmassm(IS)*amu*1000.0_R8)/100.0_R8
                 vzm(IS,I) = vzdenm(IS,I)/pdenm(IS,I)/
-     .                      (nmassm(IS)*mp*1000.0_R8)/100.0_R8
+     .                      (nmassm(IS)*amu*1000.0_R8)/100.0_R8
               ELSE
                 vxm(IS,I) = 0.0_R8
                 vym(IS,I) = 0.0_R8
@@ -1131,11 +1170,11 @@ c
             DO IS = 1, NIONI
               IF (pdeni(IS,I).gt.0.0_R8) then
                 vxi(IS,I) = vxdeni(IS,I)/pdeni(IS,I)/
-     .                      (nmassi(IS)*mp*1000.0_R8)/100.0_R8
+     .                      (nmassi(IS)*amu*1000.0_R8)/100.0_R8
                 vyi(IS,I) = vydeni(IS,I)/pdeni(IS,I)/
-     .                      (nmassi(IS)*mp*1000.0_R8)/100.0_R8
+     .                      (nmassi(IS)*amu*1000.0_R8)/100.0_R8
                 vzi(IS,I) = vzdeni(IS,I)/pdeni(IS,I)/
-     .                      (nmassi(IS)*mp*1000.0_R8)/100.0_R8
+     .                      (nmassi(IS)*amu*1000.0_R8)/100.0_R8
               ELSE
                 vxi(IS,I) = 0.0_R8
                 vyi(IS,I) = 0.0_R8
@@ -1403,14 +1442,21 @@ c
      .  naf)
       wrkcs = state%pl%na*state%pl%ua
       call intflux1(mpg%nFc,mpg%nCv,ns,mpg,geo,
-     .  state%dv%fhm,wrkcs,wrkc2s)
+     .  state%dv%fmo,wrkcs,wrkc2s)
       fmox(:,:) = wrkc2s(:,0,:)
       fmoy(:,:) = wrkc2s(:,1,:)
-      wrkcs = state%pl%na*state%pl%ua**2
+      wrkc = state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
+      do is=0,ns-1
+        wrkcs(:,is) = wrkc
+      end do
       call intflux1(mpg%nFc,mpg%nCv,ns,mpg,geo,
      .  state%dv%fhm,wrkcs,wrkc2s)
       fhmx(:,:) = wrkc2s(:,0,:)
       fhmy(:,:) = wrkc2s(:,1,:)
+      call intflux1(mpg%nFc,mpg%nCv,ns,mpg,geo,
+     .  state%dv%fhp,wrkcs,wrkc2s)
+      fhpx(:,:) = wrkc2s(:,0,:)
+      fhpy(:,:) = wrkc2s(:,1,:)
       ro_ch = 0.0_R8
       do is=0,ns-1
         ro(:,is)=am(is)*mp*state%pl%na(:,is)
@@ -1427,8 +1473,6 @@ c
      .    wrkf2s(1,1,is),vv(1,is))
         fnax(:,is) = up(:,is)*state%pl%na(:,is)*geo%cvHy(:)*geo%cvHz(:)
         fnay(:,is) = vv(:,is)*state%pl%na(:,is)*geo%cvHx(:)*geo%cvHz(:)
-        fhpx(:,is) = fnax(:,is)*state%rt%rpt(:,is)*ev
-        fhpy(:,is) = fnay(:,is)*state%rt%rpt(:,is)*ev
         call intcell(mpg%nFc,mpg%nCv,mpg,mpg%intcellP,
      .    state%co%cvsa_cl(1,0,is),cvsa_cl_x(1,is))
         call intcell(mpg%nFc,mpg%nCv,mpg,mpg%intcellR,
@@ -1625,6 +1669,11 @@ c
             call dealloc_b2mod_b2plot_wall
             call dealloc_b2mod_neoclassical
             call dealloc_b2plot_wall_loading
+            call dealloc_b2mod_mrel
+            call dealloc_b2mod_zhco
+            call dealloc_b2mod_zhfrtf
+            call dealloc_b2mod_zhfrtf_df
+            call dealloc_b2mod_frtf_nccorr
 #ifdef B25_EIRENE
             if (allocated(emach)) then
               deallocate(emach)
@@ -1722,6 +1771,11 @@ c
           call dealloc_b2mod_b2plot_wall
           call dealloc_b2mod_neoclassical
           call dealloc_b2plot_wall_loading
+          call dealloc_b2mod_mrel
+          call dealloc_b2mod_zhco
+          call dealloc_b2mod_zhfrtf
+          call dealloc_b2mod_zhfrtf_df
+          call dealloc_b2mod_frtf_nccorr
 #ifdef B25_EIRENE
           if (allocated(emach)) then
             deallocate(emach)
@@ -1753,6 +1807,61 @@ c
       goto 10
 
       contains
+      subroutine zhdanov_coefficients
+c Zhdanov coefficients from b2trzh as in b2tral, outputs kept local
+      real (kind=R8) ::
+     &  hci_al_ast(mpg%nCv,0:nspecies-1), hci_a(mpg%nCv,0:ns-1),
+     &  chci0_nofl(mpg%nFc,0:1), chci0_fl(mpg%nFc,0:1),
+     &  chci0_luc(mpg%nFc,0:1),
+     &  chci0_al(mpg%nFc,0:1,0:nspecies-1),
+     &  chci_al_luc(mpg%nFc,0:1,0:nspecies-1),
+     &  chci0_a(mpg%nFc,0:1,0:ns-1), chci_a(mpg%nFc,0:1,0:ns-1),
+     &  vsaf0_luc(mpg%nFc,0:1,0:ns-1), vsaf_drho(mpg%nFc,0:1,0:ns-1),
+     &  vsaf_uAdp_albe(mpg%nFc,0:1,0:nspecies-1,0:nspecies-1),
+     &  vsaf_uBdp_al(mpg%nFc,0:1,0:nspecies-1),
+     &  cvsahz0_nofl(mpg%nFc,0:1,0:ns-1),
+     &  cvsahz0_fl(mpg%nFc,0:1,0:ns-1),
+     &  cvsahz0_luc(mpg%nFc,0:1,0:ns-1),
+     &  cvsahz_drho(mpg%nFc,0:1,0:ns-1),
+     &  cvsa0_luc(mpg%nFc,0:1,0:ns-1), cvsa_drho(mpg%nFc,0:1,0:ns-1),
+     &  cvsa0_hAdp(mpg%nFc,0:1,0:nspecies-1,0:nspecies-1),
+     &  cvsa0_hBdp(mpg%nFc,0:1,0:nspecies-1),
+     &  cvsa_hAdp_albe(mpg%nFc,0:1,0:nspecies-1,0:nspecies-1),
+     &  cvsa_hBdp_al(mpg%nFc,0:1,0:nspecies-1),
+     &  cvsahz0_hAdp(mpg%nFc,0:1,0:nspecies-1,0:nspecies-1),
+     &  cvsahz0_hBdp(mpg%nFc,0:1,0:nspecies-1),
+     &  cvsahz_hAdp_albe(mpg%nFc,0:1,0:nspecies-1,0:nspecies-1),
+     &  cvsahz_hBdp_al(mpg%nFc,0:1,0:nspecies-1),
+     &  cvsa_uAdp_fl(mpg%nFc,0:1,0:nspecies-1,0:nspecies-1),
+     &  cvsa_uBdp_fl(mpg%nFc,0:1,0:nspecies-1),
+     &  cvsa_uAdp_albe(mpg%nFc,0:1,0:nspecies-1,0:nspecies-1),
+     &  cvsa_uBdp_al(mpg%nFc,0:1,0:nspecies-1),
+     &  cvsahz_uAdp_fl(mpg%nFc,0:1,0:nspecies-1,0:nspecies-1),
+     &  cvsahz_uBdp_fl(mpg%nFc,0:1,0:nspecies-1),
+     &  cvsahz_uAdp_albe(mpg%nFc,0:1,0:nspecies-1,0:nspecies-1),
+     &  cvsahz_uBdp_al(mpg%nFc,0:1,0:nspecies-1)
+
+      call b2trzh (mpg%nCv, mpg%nFc, mpg%nVx, ns, switch,
+     &  geo, mpg, state%pl, state%dv, state%co,
+     &  hci_al_ast, hci_a,
+     &  chci0_nofl, chci0_fl, chci0_luc,
+     &  chci0_al, chci_al_luc, chci0_a, chci_a,
+     &  vsaf0_luc, vsaf_drho,
+     &  vsaf_uAdp_albe, vsaf_uBdp_al,
+     &  cvsahz0_nofl, cvsahz0_fl, cvsahz0_luc, cvsahz_drho,
+     &  cvsa0_luc, cvsa_drho,
+     &  cvsa0_hAdp, cvsa0_hBdp,
+     &  cvsa_hAdp_albe, cvsa_hBdp_al,
+     &  cvsahz0_hAdp, cvsahz0_hBdp,
+     &  cvsahz_hAdp_albe, cvsahz_hBdp_al,
+     &  cvsa_uAdp_fl, cvsa_uBdp_fl,
+     &  cvsa_uAdp_albe, cvsa_uBdp_al,
+     &  cvsahz_uAdp_fl, cvsahz_uBdp_fl,
+     &  cvsahz_uAdp_albe, cvsahz_uBdp_al)
+      if (switch%zh_vis_type.eq.1) state%co%cvsa_drho = cvsa_drho
+      return
+
+      end subroutine zhdanov_coefficients
 
       subroutine select_matrix
       integer i, j, is, ix, iy, ibc, iCv, iFc, iFt
@@ -1835,9 +1944,10 @@ c
             wrkfs(:,is)=state%dv%vaecrb(:,0,is)+state%dv%wadia(:,0,is)
             call intcell(mpg%nFc,mpg%nCv,mpg,mpg%intcellP,
      .        wrkfs(1,is),wrkcs(1,is))
-            ww(:,is)=sign(state%pl%ua(:,is)*geo%cvBb(:,2)/geo%cvBb(:,3)-
-     .                          wrkcs(:,is)*geo%cvBb(:,0)/geo%cvBb(:,2),
-     .                    geo%cvEb(:,2))
+!           signed by the direction of the toroidal field
+            ww(:,is)=(state%pl%ua(:,is)*geo%cvBb(:,2)/geo%cvBb(:,3)-
+     .                wrkcs(:,is)*geo%cvBb(:,0)/geo%cvBb(:,2))*
+     .               sign(1.0_R8,geo%cvEb(:,2))
           end do
           call copy(ww,1.0_R8,nz,textpl)
         case('te')
@@ -1987,13 +2097,13 @@ c
         case('fhex')
           description='Poloidal electron energy flux (W)'
           nz=1
-          wrkc=state%dv%ne*state%pl%te
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,state%dv%fhe,wrkc,wrkc2)
           call copy(wrkc2(1,0),1.0_R8,nz,textbl)
         case('fhey')
           description='Radial electron energy flux (W)'
           nz=1
-          wrkc=state%dv%ne*state%pl%te
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,state%dv%fhe,wrkc,wrkc2)
           call copy(wrkc2(1,1),1.0_R8,nz,textbl)
         case('fhetx')
@@ -2011,13 +2121,13 @@ c
         case('fhix')
           description='Poloidal ion energy flux (W)'
           nz=1
-          wrkc=state%dv%ni(:,0)*state%pl%ti
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,state%dv%fhi,wrkc,wrkc2)
           call copy(wrkc2(1,0),1.0_R8,nz,textbl)
         case('fhiy')
           description='Radial ion energy flux (W)'
           nz=1
-          wrkc=state%dv%ni(:,0)*state%pl%ti
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,state%dv%fhi,wrkc,wrkc2)
           call copy(wrkc2(1,1),1.0_R8,nz,textbl)
         case('fhitx')
@@ -2035,13 +2145,13 @@ c
         case('fhnx')
           description='Poloidal fluid neutral energy flux (W)'
           nz=1
-          wrkc=state%dv%nn*state%pl%tn
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,state%dv%fhn,wrkc,wrkc2)
           call copy(wrkc2(1,0),1.0_R8,nz,textbl)
         case('fhny')
           description='Radial fluid neutral energy flux (W)'
           nz=1
-          wrkc=state%dv%nn*state%pl%tn
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,state%dv%fhn,wrkc,wrkc2)
           call copy(wrkc2(1,1),1.0_R8,nz,textbl)
         case('fhmx')
@@ -2063,14 +2173,16 @@ c
         case('fhjx')
           description='Poloidal electrostatic energy flux (W)'
           nz=1
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fhj,state%dv%ne,wrkc2)
+     .      state%dv%fhj,wrkc,wrkc2)
           call copy(wrkc2(1,0),1.0_R8,nz,textbl)
         case('fhjy')
           description='Radial electrostatic energy flux (W)'
           nz=1
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fhj,state%dv%ne,wrkc2)
+     .      state%dv%fhj,wrkc,wrkc2)
           call copy(wrkc2(1,1),1.0_R8,nz,textbl)
         case('fhtx')
           description='Poloidal total energy flux (W)'
@@ -2766,18 +2878,18 @@ c
           description='Poloidal mass flux (kg/s)'
           nz=ns
           do is=0,ns-1
-            wrkfs(:,is)=state%dv%fna(:,0,is)*am(is)*mp
+            wrkf2s(:,:,is)=state%dv%fna(:,:,is)*am(is)*mp
           end do
-          call intflux1(mpg%nFc,mpg%nCv,ns,mpg,geo,wrkfs,ro,wrkc2s)
+          call intflux1(mpg%nFc,mpg%nCv,ns,mpg,geo,wrkf2s,ro,wrkc2s)
           mach(:,:)=wrkc2s(:,0,:)
           call copy(mach,1.0_R8,nz,textpl)
         case ('fmy')
           description='Radial mass flux (kg/s)'
           nz=ns
           do is=0,ns-1
-            wrkfs(:,is)=state%dv%fna(:,1,is)*am(is)*mp
+            wrkf2s(:,:,is)=state%dv%fna(:,:,is)*am(is)*mp
           end do
-          call intflux1(mpg%nFc,mpg%nCv,ns,mpg,geo,wrkfs,ro,wrkc2s)
+          call intflux1(mpg%nFc,mpg%nCv,ns,mpg,geo,wrkf2s,ro,wrkc2s)
           mach(:,:)=wrkc2s(:,1,:)
           call copy(mach,1.0_R8,nz,textpl)
         case ('p*')
@@ -4965,37 +5077,37 @@ c     assumes that bb is OK for 1d cases
           description='Pol comp of fchvispar (A)'
           nz=1
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fchvispar,ro_ch,mach)
+     .      state%dv%fchvispar,state%dv%ne,mach)
           call copy(mach(1,0),1.0_R8,nz,textbl)
         case ('fchyvspa')
           description='Rad comp of fchvispar (A)'
           nz=1
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fchvispar,ro_ch,mach)
+     .      state%dv%fchvispar,state%dv%ne,mach)
           call copy(mach(1,1),1.0_R8,nz,textbl)
         case ('fchxvspe')
           description='Pol comp of fchvisper (A)'
           nz=1
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fchvisper,ro_ch,mach)
+     .      state%dv%fchvisper,state%dv%ne,mach)
           call copy(mach(1,0),1.0_R8,nz,textbl)
         case ('fchyvspe')
           description='Rad comp of fchvisper (A)'
           nz=1
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fchvisper,ro_ch,mach)
+     .      state%dv%fchvisper,state%dv%ne,mach)
           call copy(mach(1,1),1.0_R8,nz,textbl)
         case ('fchxn')
           description='Pol comp of fchin (A)'
           nz=1
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fchin,ro_ch,mach)
+     .      state%dv%fchin,state%dv%ne,mach)
           call copy(mach(1,0),1.0_R8,nz,textbl)
         case ('fchyn')
           description='Rad comp of fchin (A)'
           nz=1
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fchin,ro_ch,mach)
+     .      state%dv%fchin,state%dv%ne,mach)
           call copy(mach(1,1),1.0_R8,nz,textbl)
         case ('fnaxmdf')
           description='Modified poloidal particle flux (s^{-1})'
@@ -5009,33 +5121,33 @@ c     assumes that bb is OK for 1d cases
           nz=ns
           call intflux1(mpg%nFc,mpg%nCv,ns,mpg,geo,
      .      state%dv%fna_mdf,state%pl%na,wrkc2s)
-          mach(:,0:ns-1)=wrkc2s(:,0,0:ns-1)
+          mach(:,0:ns-1)=wrkc2s(:,1,0:ns-1)
           call copy(mach,1.0_R8,nz,textpl)
         case ('fhexmdf')
           description='Modified poloidal electron heat flux (W)'
           nz=1
-          wrkc=state%dv%ne*state%pl%te
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
      .      state%dv%fhe_mdf,wrkc,mach)
           call copy(mach(1,0),1.0_R8,nz,textbl)
         case ('fheymdf')
           description='Modified radial electron heat flux (W)'
           nz=1
-          wrkc=state%dv%ne*state%pl%te
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
      .      state%dv%fhe_mdf,wrkc,mach)
           call copy(mach(1,1),1.0_R8,nz,textbl)
         case ('fhixmdf')
           description='Modified poloidal ion heat flux (W)'
           nz=1
-          wrkc=state%dv%ni(:,0)*state%pl%ti
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
      .      state%dv%fhi_mdf,wrkc,mach)
           call copy(mach(1,0),1.0_R8,nz,textbl)
         case ('fhiymdf')
           description='Modified radial ion heat flux (W)'
           nz=1
-          wrkc=state%dv%ni(:,0)*state%pl%ti
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
      .      state%dv%fhi_mdf,wrkc,mach)
           call copy(mach(1,1),1.0_R8,nz,textbl)
@@ -5043,7 +5155,7 @@ c     assumes that bb is OK for 1d cases
           description=
      .     'Pfirsch-Schlueter poloidal electron heat flux (W)'
           nz=1
-          wrkc=state%dv%ne*state%pl%te
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
      .      state%dv%fhePSch,wrkc,mach)
           call copy(mach(1,0),1.0_R8,nz,textbl)
@@ -5051,21 +5163,21 @@ c     assumes that bb is OK for 1d cases
           description=
      .     'Pfirsch-Schlueter radial electron heat flux (W)'
           nz=1
-          wrkc=state%dv%ne*state%pl%te
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
      .      state%dv%fhePSch,wrkc,mach)
           call copy(mach(1,1),1.0_R8,nz,textbl)
         case ('fhixps')
           description='Pfirsch-Schlueter poloidal ion heat flux (W)'
           nz=1
-          wrkc=state%dv%ni(:,0)*state%pl%ti
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
      .      state%dv%fhiPSch,wrkc,mach)
           call copy(mach(1,0),1.0_R8,nz,textbl)
         case ('fhiyps')
           description='Pfirsch-Schlueter radial ion heat flux (W)'
           nz=1
-          wrkc=state%dv%ni(:,0)*state%pl%ti
+          wrkc=state%dv%ne*state%pl%te+state%dv%ni(:,0)*state%pl%ti
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
      .      state%dv%fhiPSch,wrkc,mach)
           call copy(mach(1,1),1.0_R8,nz,textbl)
@@ -5122,42 +5234,42 @@ c     assumes that bb is OK for 1d cases
      .     'Poloidal current due to heat flux viscosity tensor (A)'
           nz=1
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fchvisq,ro_ch,mach)
+     .      state%dv%fchvisq,state%dv%ne,mach)
           call copy(mach(1,0),1.0_R8,nz,textbl)
         case ('fchyvisq')
           description=
      .     'Radial current due to heat flux viscosity tensor (A)'
           nz=1
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fchvisq,ro_ch,mach)
+     .      state%dv%fchvisq,state%dv%ne,mach)
           call copy(mach(1,1),1.0_R8,nz,textbl)
         case ('fcxviskt')
           description=
      .     'Poloidal current due to Reynolds stress of kt-model (A)'
           nz=1
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fchviskt,state%pl%kt,mach)
+     .      state%dv%fchviskt,state%dv%ne,mach)
           call copy(mach(1,0),1.0_R8,nz,textbl)
         case ('fcyviskt')
           description=
      .     'Radial current due to Reynolds stress of kt-model (A)'
           nz=1
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fchviskt,state%pl%kt,mach)
+     .      state%dv%fchviskt,state%dv%ne,mach)
           call copy(mach(1,1),1.0_R8,nz,textbl)
         case ('fchxinrt')
           description=
      .     'Poloidal current due to inertia and gyroviscosity (A)'
           nz=1
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fchinert,ro_ch,mach)
+     .      state%dv%fchinert,state%dv%ne,mach)
           call copy(mach(1,0),1.0_R8,nz,textbl)
         case ('fchyinrt')
           description=
      .     'Radial current due to inertia and gyroviscosity (A)'
           nz=1
           call intflux(mpg%nFc,mpg%nCv,mpg,geo,
-     .      state%dv%fchinert,ro_ch,mach)
+     .      state%dv%fchinert,state%dv%ne,mach)
           call copy(mach(1,1),1.0_R8,nz,textbl)
 *    neoclassical part                                               !cjk
         case ('dnneo')
@@ -5393,7 +5505,7 @@ c     assumes that bb is OK for 1d cases
       FVALUE: select case (cval)
         case('mdims')    ! print out matrix stack information
           do is=1,iwrk
-            write(*,'(4i5,1x,a)') is,ndim(1:2,is),trim(graphlabel(is))
+            write(*,'(3i5,1x,a)') is,ndim(1:2,is),trim(graphlabel(is))
           enddo
         case('sumx')     ! sum over x
           stack_req=(/0,0,0,1,0,0,0/)
@@ -7499,7 +7611,7 @@ cdpc still in testing phase
             nz=natmi
             do is = 1, nz
               do i = 1, ntrii
-                emach(is,i) = nmassa(is)*mp
+                emach(is,i) = nmassa(is)*amu
               end do
             end do
             call eirene_copy(emach(1:nz,1:ntrii),1.0_R8,nz,textan)
@@ -7514,7 +7626,7 @@ cdpc still in testing phase
             nz=nmoli
             do is = 1, nz
               do i = 1, ntrii
-                emach(is,i) = nmassm(is)*mp
+                emach(is,i) = nmassm(is)*amu
               end do
             end do
             call eirene_copy(emach(1:nz,1:ntrii),1.0_R8,nz,textmn)
@@ -7529,7 +7641,7 @@ cdpc still in testing phase
             nz=nioni
             do is = 1, nz
               do i = 1, ntrii
-                emach(is,i) = nmassi(is)*mp
+                emach(is,i) = nmassi(is)*amu
               end do
             end do
             call eirene_copy(emach(1:nz,1:ntrii),1.0_R8,nz,textin)
@@ -7840,7 +7952,7 @@ cdpc still in testing phase
           end do
           call pop_stack(stack_req)
         case('eclvp')    ! customise Eirene contour level by proportion
-          stack_req=(/2,0,0,0,0,1,0/)
+          stack_req=(/2,0,0,0,1,0,0/)
           if(bad_args(stack_req)) return
           ix=ipop(istack,iistack)
           iy=ipop(istack,iistack)
@@ -8450,9 +8562,9 @@ cdpc still in testing phase
             end if
           end do
           call extend(work(1,0,iwrk),mpg,ndim(2,iwrk))
-          values(9)=minval(work(-1:ndim(1,iwrk),
+          values(9)=minval(work(1:ndim(1,iwrk),
      1         0:ndim(2,iwrk)-1,iwrk))
-          values(10)=maxval(work(-1:ndim(1,iwrk),
+          values(10)=maxval(work(1:ndim(1,iwrk),
      1         0:ndim(2,iwrk)-1,iwrk))
           textwk(0:ndim(2,iwrk)-1,iwrk)=textewk(0:ndim(2,iwrk)-1,iewrk)
           graphlabel(iwrk)=eirene_label(iewrk)
