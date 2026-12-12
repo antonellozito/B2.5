@@ -136,8 +136,8 @@ ifndef SOLPS_CPP
 endif
 
 ifdef IMAS_PKG_LIST
-  PKG_KEEP_SYS ?= --keep-system-cflags
-  IMAS_INCMODS := $(shell pkg-config ${IMAS_PKG_LIST} --cflags ${PKG_KEEP_SYS})
+  PKG_KEEP_SYS ?= 1
+  IMAS_INCMODS := $(shell $(if ${PKG_KEEP_SYS},PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1) pkg-config ${IMAS_PKG_LIST} --cflags)
   INCMODS += ${IMAS_INCMODS}
   IMASLIBS = ${LD_AL}
 endif
