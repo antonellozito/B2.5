@@ -3910,10 +3910,8 @@ csw 06mar2012 total correction
 #endif
 cxpb 13feb2015 additional correction with second-order effects for large sources
 cxpb 12oct2016 multiply na term by fractional stratum weight to avoid double-counting
-c    also for a stratum with a momentum source and no particle source
-c    (charge exchange where no ionisation takes place), so that the na
-c    terms of all the strata add up to the total of the manual (B.4.3)
                     if (smo_tot(ic,ifl).ne.0.0_R8.and.
+     .                  t3.ne.0.0_R8 .and.
      .                  stab_corr.eq.1) then
                       t4=(st%pl%na(ic,is)*geo%cvVol(ic)*
      .                    (t2/smo_tot(ic,ifl))+
