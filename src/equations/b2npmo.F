@@ -351,7 +351,6 @@ c time-dependent treatment
 !$omp& shared(solvemt, solvemo, ns, am, solving, ismain, smqdu, itcnt)
 !$omp& shared(ro)
 !$omp& shared(dtmo, rxf)
-!$omp& shared(ro)
 #ifndef FIXED_POINT
 !$omp& shared(balance_netcdf, fmo_b2nxfv)
 !$omp& shared(fmo_tot, tot_smo0to3)
