@@ -124,6 +124,10 @@
      &  vydena_s(:,:), vydenm_s(:,:), vydeni_s(:,:),
      &  vzdena_s(:,:), vzdenm_s(:,:), vzdeni_s(:,:)
 ! _s is an abbreviation from 'sum'
+#ifdef B25_EIRENE
+! of the wall fields by stratum, wlstra (allocated with its first values)
+      real (kind=R8), save, allocatable :: wlstra_s(:,:)
+#endif
       real (kind=R8), save, allocatable ::                        !djm Jan2017
      &  sna_h_paat(:,:,:,:), sna_h_pmat(:,:,:,:),
      &  sna_h_piat(:,:,:,:), sna_h_paml(:,:,:,:),
@@ -3203,6 +3207,19 @@ cdjm Jan2017 Calculate linearised components of source
                     endif
 #endif
                   end if !}
+#ifndef FIXED_POINT
+                  if (balance_netcdf.ne.0 .or.
+     *                switch%write_eirene_sources.ne.0) then
+                    st%srw%sna0_eir_papl(ic,is) =
+     &               st%srw%sna0_eir_papl(ic,is)+t0_a
+                    st%srw%sna0_eir_pmpl(ic,is) =
+     &               st%srw%sna0_eir_pmpl(ic,is)+t0_m
+                    st%srw%sna0_eir_pipl(ic,is) =
+     &               st%srw%sna0_eir_pipl(ic,is)+t0_i
+                    st%srw%sna0_eir_pppl(ic,is) =
+     &               st%srw%sna0_eir_pppl(ic,is)+t0_p
+                  endif
+#endif
                   if(crcstra(istrai).ne.'V' .or. t00.gt.0.0_R8)
      >             t0=t00*sclstra(j,istrai)
                   ssni(istrai,is)=ssni(istrai,is)+t0
@@ -3350,6 +3367,19 @@ cdjm Jan2017 Calculate linearised components of source
                     endif
 #endif
                   end if !}
+#ifndef FIXED_POINT
+                  if (balance_netcdf.ne.0 .or.
+     *                switch%write_eirene_sources.ne.0) then
+                    st%srw%smo0_eir_mapl(ic,is) =
+     &               st%srw%smo0_eir_mapl(ic,is)+t0_a
+                    st%srw%smo0_eir_mmpl(ic,is) =
+     &               st%srw%smo0_eir_mmpl(ic,is)+t0_m
+                    st%srw%smo0_eir_mipl(ic,is) =
+     &               st%srw%smo0_eir_mipl(ic,is)+t0_i
+                    st%srw%smo0_eir_mppl(ic,is) =
+     &               st%srw%smo0_eir_mppl(ic,is)+t0_p
+                  endif
+#endif
                   SSMO(istrai,IS)=SSMO(istrai,IS)+t0
 c*** calculate the integral sources for nregion regions, 3 instants:
 c*** before correction (r), after correction (c), after iteration (i)
@@ -3619,6 +3649,19 @@ cdjm Jan2017 Calculate linearised components of source
                 endif
 #endif
               end if !}
+#ifndef FIXED_POINT
+              if (balance_netcdf.ne.0 .or.
+     *            switch%write_eirene_sources.ne.0) then
+                st%srw%she0_eir_eael(ic) =
+     &           st%srw%she0_eir_eael(ic)+t0_a
+                st%srw%she0_eir_emel(ic) =
+     &           st%srw%she0_eir_emel(ic)+t0_m
+                st%srw%she0_eir_eiel(ic) =
+     &           st%srw%she0_eir_eiel(ic)+t0_i
+                st%srw%she0_eir_epel(ic) =
+     &           st%srw%she0_eir_epel(ic)+t0_p
+              endif
+#endif
               ssee(istrai)=ssee(istrai)+t0
 c*** calculate the integral sources for nregion regions, 3 instants:
 c*** before correction (r), after correction (c), after iteration (i)
@@ -4011,6 +4054,19 @@ cdjm Jan2017 Calculate linearised components of source
                 endif
 #endif
               end if !}
+#ifndef FIXED_POINT
+              if (balance_netcdf.ne.0 .or.
+     *            switch%write_eirene_sources.ne.0) then
+                st%srw%shi0_eir_eapl(ic) =
+     &           st%srw%shi0_eir_eapl(ic)+t0_a
+                st%srw%shi0_eir_empl(ic) =
+     &           st%srw%shi0_eir_empl(ic)+t0_m
+                st%srw%shi0_eir_eipl(ic) =
+     &           st%srw%shi0_eir_eipl(ic)+t0_i
+                st%srw%shi0_eir_eppl(ic) =
+     &           st%srw%shi0_eir_eppl(ic)+t0_p
+              endif
+#endif
             end if !}
 
         end do !} ic
@@ -4195,6 +4251,13 @@ cxpb  core recycling into ions of the highest ionisation stage
                 endif
 #endif
               end if !}
+#ifndef FIXED_POINT
+              if (balance_netcdf.ne.0 .or.
+     *            switch%write_eirene_sources.ne.0) then
+                st%srw%sna0_eir_core(iCv,ishigh(j)) =
+     &           st%srw%sna0_eir_core(iCv,ishigh(j))+t0
+              endif
+#endif
             enddo
           endif
         enddo
@@ -4978,6 +5041,7 @@ c!###}
       deallocate(wlpump_s)
       deallocate(wlpump_res_s)
 #ifdef B25_EIRENE
+      if (allocated(wlstra_s)) deallocate(wlstra_s)
       deallocate(pdena_s)
       deallocate(pdenm_s)
       deallocate(pdeni_s)
@@ -5091,6 +5155,13 @@ c!###}
       wlpump_s = wlpump_s + wlpump
       wlpump_res_s = wlpump_res_s + wlpump_res
 #ifdef B25_EIRENE
+      if (allocated(wlstra)) then
+        if (.not.allocated(wlstra_s)) then
+          allocate(wlstra_s(size(wlstra,1),0:ubound(wlstra,2)))
+          wlstra_s = 0.0_R8
+        end if
+        wlstra_s = wlstra_s + wlstra
+      end if
       pdena_s = pdena_s + pdena
       pdenm_s = pdenm_s + pdenm
       pdeni_s = pdeni_s + pdeni
@@ -5208,6 +5279,7 @@ c!###}
       wlpump = wlpump_s/dble(n_avg_repeat)
       wlpump_res = wlpump_res_s/dble(n_avg_repeat)
 #ifdef B25_EIRENE
+      if (allocated(wlstra_s)) wlstra = wlstra_s/dble(n_avg_repeat)
       pdena = pdena_s/dble(n_avg_repeat)
       pdenm = pdenm_s/dble(n_avg_repeat)
       pdeni = pdeni_s/dble(n_avg_repeat)
@@ -5312,6 +5384,7 @@ c!###}
       wlpump_s = 0.0_R8
       wlpump_res_s = 0.0_R8
 #ifdef B25_EIRENE
+      if (allocated(wlstra_s)) wlstra_s = 0.0_R8
       pdena_s = 0.0_R8
       pdenm_s = 0.0_R8
       pdeni_s = 0.0_R8

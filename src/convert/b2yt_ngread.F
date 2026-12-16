@@ -175,7 +175,8 @@ C
       else if (streql(solps_version,'5.1')) then
         jvftnew = min(jvft44_in,20130210)
       else
-        jvftnew = max(jvft44_in,20260128)
+*   ..format 20260128 (the wlstra block of 20261126 is not copied)
+        jvftnew = 20260128
       endif
       WRITE(45,'(I4,2X,I4,2X,I8,2X,a40)') nx1,ny1,jvftnew,get_Eir_hash()
       if(jvft44_in.lt.20240311) then

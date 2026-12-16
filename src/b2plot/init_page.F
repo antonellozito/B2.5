@@ -7,6 +7,8 @@
       use b2mod_b2plot_debug
       use b2mod_graphics
       use b2mod_wall
+      use b2mod_b2plot_py
+     , , only : b2py_active, b2py_page_meta
       implicit none
 
       character*(*) title
@@ -55,6 +57,12 @@
       xhi=real(min(1.0e30_R8,max(-1.0e30_R8,xhid)),R4)
       ylo=real(min(1.0e30_R8,max(-1.0e30_R8,ylod)),R4)
       yhi=real(min(1.0e30_R8,max(-1.0e30_R8,yhid)),R4)
+*     (a limit that is not finite, the data being only NaN of an error:
+*     zero, so that the range is that of equal limits)
+      if (.not.(abs(xlo).le.huge(xlo))) xlo=0.0_R4
+      if (.not.(abs(xhi).le.huge(xhi))) xhi=0.0_R4
+      if (.not.(abs(ylo).le.huge(ylo))) ylo=0.0_R4
+      if (.not.(abs(yhi).le.huge(yhi))) yhi=0.0_R4
       if(xlo.eq.xhi) then
         xlo=min(xlo*0.9_R4,xlo*1.1_R4)
         xhi=max(xhi*0.9_R4,xhi*1.1_R4)
@@ -334,6 +342,7 @@
      1   reserve_bottom*YSIZE+YPOS,
      2   (1.0_R4-reserve_top)*YSIZE+YPOS,
      2   XLO,XHI,YLO,YHI,LINLOG)
+      if (b2py_active) call b2py_page_meta(title)
       if(noax.gt.0) then
         CALL GASETI('LTY',1) ! ====> use PLCHHQ for drawing labels
         CALL LABMOD(FMTX,FMTY,NFMTX,NFMTY,

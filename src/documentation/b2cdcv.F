@@ -595,6 +595,31 @@
 *     fch(iFc,1) specifies the radial component of the electric
 *     current through the face iFc.
 *
+*     fna_pll, fna_pinch, fna_ecrb, fna_dia, fna_ch, fna_nanom,
+*     fna_panom - (1:nFc,0:1,0:ns-1) real*8 arrays.
+*     Parts of fna, with its indices and sign: parallel, pinch, ExB
+*     drift, grad-B drift, carried by currents, density diffusion and
+*     pressure diffusion particle flux (s^-1). Written to b2fplasma.
+*
+*     fmo_flua, fmo_cvsa, fmo_hybr - (1:nFc,0:1,0:ns-1) real*8 arrays.
+*     Parts of the momentum flux, with the indices and sign of fna:
+*     convected, viscous, hybrid correction (N). Written to b2fplasma.
+*
+*     fhe_conv, fhe_cond, fhe_thermj, fhe_dia,
+*     fhe_strange - (1:nFc,0:1) real*8 arrays.
+*     Parts of fhe, with its indices and sign: convective, conductive,
+*     thermoelectric, diamagnetic and anomalous convective electron
+*     heat flux (W). Written to b2fplasma.
+*
+*     fhi_conv, fhi_cond, fhi_dia, fhi_strange, fhi_inert, fhi_vispar,
+*     fhi_visper, fhi_visq, fhi_anml, fhi_viskt,
+*     fhi_vzh - (1:nFc,0:1) real*8 arrays.
+*     Parts of fhi, with its indices and sign: convective, conductive,
+*     diamagnetic, anomalous convective ion heat flux, ion heat flux
+*     carried by the inertia, parallel viscosity, perpendicular
+*     viscosity, q viscosity, anomalous and kt-model currents, Zhdanov
+*     viscous ion heat flux (W). Written to b2fplasma.
+*
 *   ..auxiliary variables describing the plasma state
 *
 *     nb - (1:nCv) real*8 array.
@@ -1378,6 +1403,30 @@
 *     that specifies a linear approximation to some specific
 *     contribution to the electric charge source integrated over the
 *     (iCv) cell.
+*
+*     sna0_eir_papl, sna0_eir_pmpl, sna0_eir_pipl, sna0_eir_pppl,
+*     sna0_eir_core - (1:nCv,0:ns-1) real*8 arrays.
+*     Eirene particle source of species is in cell iCv, summed over the
+*     strata, by origin: atoms, molecules, test ions, recombination,
+*     core (s^-1). Written to b2fplasma.
+*
+*     smo0_eir_mapl, smo0_eir_mmpl, smo0_eir_mipl,
+*     smo0_eir_mppl - (1:nCv,0:ns-1) real*8 arrays.
+*     Eirene momentum source, as sna0_eir_*: atoms, molecules, test
+*     ions, recombination (N). Written to b2fplasma.
+*
+*     she0_eir_eael, she0_eir_emel, she0_eir_eiel,
+*     she0_eir_epel - (1:nCv) real*8 arrays.
+*     Eirene electron energy source, as sna0_eir_*: atoms, molecules,
+*     test ions, recombination (W). Written to b2fplasma.
+*
+*     shi0_eir_eapl, shi0_eir_empl, shi0_eir_eipl,
+*     shi0_eir_eppl - (1:nCv) real*8 arrays.
+*     Eirene ion energy source, as she0_eir_* (W). Written to b2fplasma.
+*
+*     b2npht_shei - (1:nCv) real*8 array.
+*     Electron-ion equipartition power of cell iCv (W), as computed by
+*     b2npht. Written to b2fplasma.
 *
 *   ..transport coefficients, parameters
 *
