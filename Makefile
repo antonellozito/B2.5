@@ -499,9 +499,6 @@ TANGENT: VERSION AM_FILES ${MNDEXE} ${OPTEXE}
 ADJOINT: VERSION AM_FILES ${MNBEXE} ${OPTEXE}
 HESS_TGT: VERSION AM_FILES ${MNHEXE}
 ifdef NCARG_ROOT
-ifeq ($(strip ${GLI_HOME}),)
-$(warning B2.5 graphical post-processing programs may not work because GLI_HOME is not defined.)
-endif
 DEFAULT: ${GEEXE} ${GREXE}
 ALL: ${GEEXE} ${GREXE}
 else
