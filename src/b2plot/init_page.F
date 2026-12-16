@@ -7,6 +7,8 @@
       use b2mod_b2plot_debug
       use b2mod_graphics
       use b2mod_wall
+      use b2mod_b2plot_py
+     , , only : b2py_active, b2py_page_meta
       implicit none
 
       character*(*) title
@@ -334,6 +336,7 @@
      1   reserve_bottom*YSIZE+YPOS,
      2   (1.0_R4-reserve_top)*YSIZE+YPOS,
      2   XLO,XHI,YLO,YHI,LINLOG)
+      if (b2py_active) call b2py_page_meta(title)
       if(noax.gt.0) then
         CALL GASETI('LTY',1) ! ====> use PLCHHQ for drawing labels
         CALL LABMOD(FMTX,FMTY,NFMTX,NFMTY,
