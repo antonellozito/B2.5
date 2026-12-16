@@ -128,6 +128,11 @@ ifdef USE_EIRENE
   SRCEIR = ${SOLPSTOP}/modules/Eirene/src
   EIRDIR = ${SOLPSTOP}/modules/Eirene/builds/couple_SOLPS-ITER.${HOST_NAME}.${COMPILER}${EXT_OPENMP}${EXT_MPI}${EXT_IMPGYRO}${EXT_DEBUG}
 endif
+# B2.5 on OpenMP threads, Eirene on MPI processes only: linked with the Eirene built without OpenMP
+ifdef SOLPS_EIRENE_MPI
+  TOOLCHAIN = ${COMPILER}${EXT_OPENMP}${EXT_MPI}.eirene_mpi${EXT_IMPGYRO}${EXT_DIFF}${EXT_DEBUG}
+  EIRDIR = ${SOLPSTOP}/modules/Eirene/builds/couple_SOLPS-ITER.${HOST_NAME}.${COMPILER}${EXT_MPI}${EXT_IMPGYRO}${EXT_DEBUG}
+endif
 ifdef SOLPSTOP
   NCSDIR = ${SOLPSTOP}/scripts/nc2text_simple
   NCODIR = ${SOLPSTOP}/scripts/${HOST_NAME}.${COMPILER}${EXT_DEBUG}
