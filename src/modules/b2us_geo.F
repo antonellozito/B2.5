@@ -471,6 +471,7 @@
      .  dpsi_max_down, dpsi_max_up
       logical active, match_found, ref_set
       logical, allocatable :: isPrimaryXpoint(:)
+      real (kind=R8) :: psia
       intrinsic maxval, abs, sqrt
       external b2xbzb, intface, intvertex, ipgeti, xerrab, xertst
 
@@ -504,6 +505,36 @@
         end if
       endif
       mpg%cvOnClosedSurface(mpg%nCi+1:mpg%nCv) = .false.
+
+*   ..X-points: active the highest on a separatrix, inactive nearest in psi
+      mpg%iactive = 0
+      mpg%iinactive = 0
+      l = max(mpg%iFssep(1,2),mpg%iFssep(2,1))
+      do i = 1, mpg%nXpt
+        k = mpg%vxFs(mpg%Xpt(i))
+        if (k.ne.mpg%iFssep(1,1) .and. (k.ne.l .or. l.le.0)) cycle
+        if (mpg%iactive.eq.0) then
+          mpg%iactive = i
+        else if (gm%vxY(mpg%Xpt(mpg%iactive)).lt.gm%vxY(mpg%Xpt(i)))
+     &    then
+          mpg%iactive = i
+        end if
+      end do
+      if (mpg%iactive.gt.0) then
+        k = mpg%vxFs(mpg%Xpt(mpg%iactive))
+        if (k.gt.0) psia = gm%fsPsi(k)
+        do i = 1, mpg%nXpt
+          if (i.eq.mpg%iactive) cycle
+          if (mpg%iinactive.eq.0) then
+            mpg%iinactive = i
+          else if (k.gt.0 .and. mpg%vxFs(mpg%Xpt(i)).gt.0 .and.
+     &      mpg%vxFs(mpg%Xpt(mpg%iinactive)).gt.0) then
+            if (abs(gm%fsPsi(mpg%vxFs(mpg%Xpt(i)))-psia).lt.
+     &          abs(gm%fsPsi(mpg%vxFs(mpg%Xpt(mpg%iinactive)))-psia))
+     &        mpg%iinactive = i
+          end if
+        end do
+      end if
 
 *   ..set weights for interpolation to faces
       if (switch%fcVol_style.eq.0) then
@@ -1389,9 +1420,11 @@
                     mpg%ivdiv(i) = iVx1
                   else ! Two strike points on the same target
                        ! We label the active one only
-                    if (mpg%vxFs(iVx1).eq.mpg%iFssep.or.
-     &                 (mpg%vxFs(iVx1).eq.mpg%iFssep2.and.
-     &                  mpg%iFssep2.gt.0)) then
+                    if (mpg%vxFs(iVx1).eq.mpg%iFssep(1,1).or.
+     &                 (mpg%vxFs(iVx1).eq.mpg%iFssep(1,2).and.
+     &                  mpg%iFssep(1,2).gt.0).or.
+     &                 (mpg%vxFs(iVx1).eq.mpg%iFssep(2,1).and.
+     &                  mpg%iFssep(2,1).gt.0)) then
                       mpg%ifdiv(i) = j - mpg%divFcP(i,1) + 1
                       mpg%ivdiv(i) = iVx1
                     end if
@@ -1408,9 +1441,11 @@
                     mpg%ivdiv(i) = iVx2
                   else ! Two strike points on the same target
                        ! We label the active one only
-                    if (mpg%vxFs(iVx2).eq.mpg%iFssep.or.
-     &                 (mpg%vxFs(iVx2).eq.mpg%iFssep2.and.
-     &                  mpg%iFssep2.gt.0)) then
+                    if (mpg%vxFs(iVx2).eq.mpg%iFssep(1,1).or.
+     &                 (mpg%vxFs(iVx2).eq.mpg%iFssep(1,2).and.
+     &                  mpg%iFssep(1,2).gt.0).or.
+     &                 (mpg%vxFs(iVx2).eq.mpg%iFssep(2,1).and.
+     &                  mpg%iFssep(2,1).gt.0)) then
                       mpg%ifdiv(i) = j - mpg%divFcP(i,1) + 1
                       mpg%ivdiv(i) = iVx2
                     end if
@@ -1631,8 +1666,9 @@
         if (fsIsClosedLoop .or.
      &      (((mpg%cvOnClosedSurface(iCv1).or.iCv1.gt.mpg%nCi) .and.
      &       (mpg%cvOnClosedSurface(iCv2).or.iCv2.gt.mpg%nCi)) .or.
-     &        iFs.eq.mpg%iFssep .or.
-     &       (iFs.eq.mpg%iFssep2.and.mpg%iFssep2.gt.0))) then
+     &        iFs.eq.mpg%iFssep(1,1) .or.
+     &        iFs.eq.mpg%iFssep(1,2) .or.
+     &        iFs.eq.mpg%iFssep(2,1))) then
           do j = mpg%fsVxP(iFs,1), mpg%fsVxP(iFs,1)+mpg%fsVxP(iFs,2)-1
             iVx = mpg%fsVx(j)
             gm%vxConn(iVx) = gm%fsConn(iFs)

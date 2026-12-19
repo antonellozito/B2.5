@@ -27,9 +27,12 @@ c     separatrix, without X-point the separatrix
           if (mpg%fcFs(iFc).gt.0) onsep(mpg%fcFs(iFc)) = .true.
         end do
       end do
-      if (mpg%nXpt.ge.2.and.mpg%iFssep2.gt.0)
-     &  onsep(mpg%iFssep2) = .true.
-      if (mpg%nXpt.eq.0.and.mpg%iFssep.gt.0) onsep(mpg%iFssep) = .true.
+      if (mpg%nXpt.ge.2.and.mpg%iFssep(1,2).gt.0)
+     &  onsep(mpg%iFssep(1,2)) = .true.
+      if (mpg%nXpt.ge.2.and.mpg%iFssep(2,1).gt.0)
+     &  onsep(mpg%iFssep(2,1)) = .true.
+      if (mpg%nXpt.eq.0.and.mpg%iFssep(1,1).gt.0)
+     &  onsep(mpg%iFssep(1,1)) = .true.
       if(physical) then
         do iFs = 1, mpg%nFs
           if (.not.onsep(iFs)) cycle

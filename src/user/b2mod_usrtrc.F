@@ -681,7 +681,8 @@ c*** ... and separatrix
               end do !}
               hlp_he=hlp_he+geo%fcS(iFc)*hlp
             end if
-            if (mpg%fcFs(iFc).eq.mpg%ifssep.and.mpg%ifssep.ne.0) then
+            if (mpg%fcFs(iFc).eq.mpg%iFssep(1,1).and.
+     .                           mpg%iFssep(1,1).ne.0) then
               iCv=min(mpg%fcCv(iFc,1),mpg%fcCv(iFc,2))
               hlp_so=hlp_so+geo%fcS(iFc)
               hlp_po=hlp_po+geo%fcS(iFc)*st%dv%ne(iCv)
@@ -705,7 +706,8 @@ c*** ... and separatrix
               end do !}
               hlp_he=hlp_he+geo%fcS(iFc)*hlp
             end if
-            if (mpg%fcFs(iFc).eq.mpg%ifssep.and.mpg%ifssep.ne.0) then
+            if (mpg%fcFs(iFc).eq.mpg%iFssep(1,1).and.
+     .                           mpg%iFssep(1,1).ne.0) then
               iCv=min(mpg%fcCv(iFc,1),mpg%fcCv(iFc,2))
               hlp_so=hlp_so+geo%fcS(iFc)
               hlp_po=hlp_po+geo%fcS(iFc)*st%dv%ne(iCv)

@@ -203,10 +203,12 @@
             do i = mpg%cvFcP(plist(j,ip),1),
      .             mpg%cvFcP(plist(j,ip),1)+mpg%cvFcP(plist(j,ip),2)-1
               iFc = mpg%cvFc(i)
-              if ((mpg%fcFs(iFc).eq.mpg%iFssep .and.
-     .             mpg%iFssep.ne.0) .or.
-     .            (mpg%fcFs(iFc).eq.mpg%iFssep2 .and.
-     .             mpg%iFssep2.ne.0)) icsep(ip) = j+1
+              if ((mpg%fcFs(iFc).eq.mpg%iFssep(1,1) .and.
+     .             mpg%iFssep(1,1).ne.0) .or.
+     .            (mpg%fcFs(iFc).eq.mpg%iFssep(1,2) .and.
+     .             mpg%iFssep(1,2).ne.0) .or.
+     .            (mpg%fcFs(iFc).eq.mpg%iFssep(2,1) .and.
+     .             mpg%iFssep(2,1).ne.0)) icsep(ip) = j+1
             end do
             j = j+1
           end do

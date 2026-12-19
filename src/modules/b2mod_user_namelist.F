@@ -268,8 +268,11 @@ c***  Standard set-up:
         do i = m%cvFcP(omp(ic),1),
      &         m%cvFcP(omp(ic),1) + m%cvFcP(omp(ic),2) - 1
           iFc = m%cvFc(i)
-          if ((m%fcFs(iFc).eq.m%iFssep .and.m%iFssep .ne.0).or.
-     &        (m%fcFs(iFc).eq.m%iFssep2.and.m%iFssep2.ne.0)) then
+          if
+     &     ((m%fcFs(iFc).eq.m%iFssep(1,1) .and. m%iFssep(1,1).ne.0) .or.
+     &      (m%fcFs(iFc).eq.m%iFssep(1,2) .and. m%iFssep(1,2).ne.0) .or.
+     &      (m%fcFs(iFc).eq.m%iFssep(2,1) .and. m%iFssep(2,1).ne.0))
+     &     then
             icsepomp = ic + 1
             ifsepomp = iFc
             found = .true.
@@ -571,8 +574,11 @@ c*** Set default values according to current species list
         do i = m%cvFcP(imp(ic),1),
      &         m%cvFcP(imp(ic),1) + m%cvFcP(imp(ic),2) - 1
           iFc = m%cvFc(i)
-          if ((m%fcFs(iFc).eq.m%iFssep .and.m%iFssep .ne.0).or.
-     &        (m%fcFs(iFc).eq.m%iFssep2.and.m%iFssep2.ne.0)) then
+          if
+     &     ((m%fcFs(iFc).eq.m%iFssep(1,1) .and. m%iFssep(1,1).ne.0) .or.
+     &      (m%fcFs(iFc).eq.m%iFssep(1,2) .and. m%iFssep(1,2).ne.0) .or.
+     &      (m%fcFs(iFc).eq.m%iFssep(2,1) .and. m%iFssep(2,1).ne.0))
+     &     then
             icsepimp = ic + 1
             ifsepimp = iFc
             found = .true.
@@ -708,12 +714,13 @@ c*** Set default values according to current species list
           ft_ds_imp(iFt) = fs_ds_imp(iFs1)+0.5_R8*geo%cvHy(imp(ic))
         end if
       end do
-      if (m%isClassicalGrid.eq.1) call xertst(m%fsFcP(m%iFssep,2).gt.0,
-     & 'No separatrix faces!')
-      write(*,*) 'SEPARATRIX FLUX SURFACE AT iFs=',m%iFssep
-      if (m%iFssep2.gt.0) then
+      if (m%isClassicalGrid.eq.1)
+     > call xertst(m%fsFcP(m%iFssep(1,1),2).gt.0,
+     &  'No separatrix faces!')
+      write(*,*) 'SEPARATRIX FLUX SURFACE AT iFs=',m%iFssep(1,1)
+      if (max(m%iFssep(1,2),m%iFssep(2,1)).gt.0) then
         write(*,*) 'SECOND HALF OF CDN SEPARATRIX FLUX SURFACE AT iFs=',
-     &   m%iFssep2
+     &   max(m%iFssep(1,2),m%iFssep(2,1))
       end if
 
       call subend ()

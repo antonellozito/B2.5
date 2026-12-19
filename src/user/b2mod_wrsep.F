@@ -181,12 +181,13 @@ c
      .  state%dv%ne, zeff, state_ext)
       do ic=1,2
 c*** a second separatrix is present only for a disconnected double null,
-c*** where iFssep2 holds its flux surface (it is 0 for a connected one)
-       if (ic.eq.2.and.mpg%iFssep2.le.0) cycle
+c*** where iFssep(1,2) or iFssep(2,1) holds its flux surface
+       if (ic.eq.2.and.max(mpg%iFssep(1,2),mpg%iFssep(2,1)).le.0)
+     &   cycle
        if (ic.eq.1) then
-         iFs = mpg%iFssep
+         iFs = mpg%iFssep(1,1)
        else
-         iFs = mpg%iFssep2
+         iFs = max(mpg%iFssep(1,2),mpg%iFssep(2,1))
        end if
        do i=1,mpg%fsFcP(iFs,2) !{
         iFc = mpg%fsFc(mpg%fsFcP(iFs,1)+i-1)

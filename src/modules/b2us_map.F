@@ -19,7 +19,8 @@
      &             nVmxFc, nFs, nFt, nBc, mxnBc, nRc, mxnRc, nCmxNv,
      &             nCf, mxnCf, mxStencil, nFsVxmx, nXpt, nStr, nTgc,
      &             nOpt, nDiv, nfcDiv, nFci
-        integer :: nnreg(0:1), periodic_bc, iFssep, iFssep2
+        integer :: nnreg(0:1), periodic_bc, iFssep(2,2),
+     &             iactive, iinactive
         logical :: hasTopologicalData
         integer :: topoID
         integer :: geometryID
@@ -317,7 +318,8 @@
       m%cvLbl = 0
 
       m%iFssep = 0
-      m%iFssep2 = 0
+      m%iactive = 0
+      m%iinactive = 0
 
 !      m%cvOMP = 0
 !      m%cvIMP = 0
@@ -980,17 +982,18 @@ cwdk  can be derived directly from data in that file
           m%strVxP = m%XptStrP
 
           m%iFssep = 0
-          m%iFssep2 = 0
           if (size(m%alliFssep).eq.1) then
-            m%iFssep = m%alliFssep(1)
+            m%iFssep(1,1) = m%alliFssep(1)
           else if (size(m%alliFssep).eq.2) then
             if (count(m%isPrimaryXpt.eq.1).eq.1) then
               do j = 1, m%nXpt
-                if (m%isPrimaryXpt(j).eq.1) m%iFssep = m%XptFsID(j)
+                if (m%isPrimaryXpt(j).eq.1)
+     &            m%iFssep(1,1) = m%XptFsID(j)
               enddo
               if (m%nXpt.eq.2) then
                 do j = 1, m%nXpt
-                  if (m%isPrimaryXpt(j).ne.1) m%iFssep2 = m%XptFsID(j)
+                  if (m%isPrimaryXpt(j).ne.1)
+     &              m%iFssep(2,1) = m%XptFsID(j)
                 enddo
               endif
             endif
@@ -1000,22 +1003,22 @@ cwdk  can be derived directly from data in that file
           deallocate(mapXptID)
         endif
 
-        if (m%iFssep.eq.0.and.m%nnreg(0).eq.2) then
+        if (m%iFssep(1,1).eq.0.and.m%nnreg(0).eq.2) then
           iFc = 1
-          do while (m%iFssep.eq.0.and.iFc.le.m%nFc)
+          do while (m%iFssep(1,1).eq.0.and.iFc.le.m%nFc)
             iCv1 = m%fcCv(iFc,1)
             iCv2 = m%fcCv(iFc,2)
             if (m%cvReg(iCv1).ne.m%cvReg(iCv2).and.
      &        m%cvReg(iCv1).ne.0.and.m%cvReg(iCv2).ne.0.and.
      &        m%fcFs(iFc).ne.0) then
-              m%iFssep = m%fcFs(iFc)
+              m%iFssep(1,1) = m%fcFs(iFc)
             endif
-            if (m%iFssep.eq.0) iFc = iFc + 1
+            if (m%iFssep(1,1).eq.0) iFc = iFc + 1
           enddo
-          if (m%iFssep.ne.0) then
+          if (m%iFssep(1,1).ne.0) then
             if (allocated(m%alliFssep)) deallocate(m%alliFssep)
             allocate(m%alliFssep(1))
-            m%alliFssep(1) = m%iFssep
+            m%alliFssep(1) = m%iFssep(1,1)
           endif
         endif
 
@@ -1108,8 +1111,9 @@ cwdk  can be derived directly from data in that file
           do i = 1, m%vxFcP(m%Xpt(iactive),2)
             iFs = m%fcFs(m%vxFc(m%vxFcP(m%Xpt(iactive),1)+i-1))
             if (iFs.eq.0) cycle
-            if (m%iFssep.eq.0) m%iFssep = iFs
-            if (m%iFssep2.eq.0.and.iFs.ne.m%iFssep) m%iFssep2 = iFs
+            if (m%iFssep(1,1).eq.0) m%iFssep(1,1) = iFs
+            if (m%iFssep(1,2).eq.0.and.iFs.ne.m%iFssep(1,1))
+     &        m%iFssep(1,2) = iFs
           end do
         end if
         indXpt = 0
@@ -1203,17 +1207,17 @@ cwdk  can be derived directly from data in that file
         allocate(freg(2))
         iFc = 1
         icount = 0
-        do while (m%iFssep.eq.0.and.iFc.le.m%nFc)
+        do while (m%iFssep(1,1).eq.0.and.iFc.le.m%nFc)
           iCv1 = m%fcCv(iFc,1)
           iCv2 = m%fcCv(iFc,2)
           if (m%cvReg(iCv1).ne.m%cvReg(iCv2).and.
      &        m%cvReg(iCv1).ne.0.and.m%cvReg(iCv2).ne.0) then
-            m%iFssep = m%fcFs(iFc)
+            m%iFssep(1,1) = m%fcFs(iFc)
           end if
-          if (m%iFssep.eq.0) iFc = iFc + 1
+          if (m%iFssep(1,1).eq.0) iFc = iFc + 1
         end do
-        do i = m%fsFcP(m%iFssep,1),
-     &         m%fsFcP(m%iFssep,1) + m%fsFcP(m%iFssep,2) - 1
+        do i = m%fsFcP(m%iFssep(1,1),1),
+     &         m%fsFcP(m%iFssep(1,1),1) + m%fsFcP(m%iFssep(1,1),2) - 1
           iFc = m%fsFc(i)
           do k = 1, 2
             iVx = m%fcVx(iFc,k)
@@ -1241,24 +1245,25 @@ cwdk  can be derived directly from data in that file
         freg(1) = 1
         freg(2) = 2
       else if (m%nnreg(0).eq.1) then
-        call ipgeti ('b2mwti_jsep', m%iFssep)
+        call ipgeti ('b2mwti_jsep', m%iFssep(1,1))
         allocate(freg(2))
         freg(1) = 1
         freg(2) = 2
-        if (m%iFssep.gt.0) then
+        if (m%iFssep(1,1).gt.0) then
           indXpt = 0
           icount = 0
           allocate(m%strVxP(1,2))
           m%strVxP(1,1) = 1
           m%strVxP(1,2) = 2
-          do j = m%fsFcP(m%iFssep,1),
-     &           m%fsFcP(m%iFssep,1) + m%fsFcP(m%iFssep,2) - 1
+          do j = m%fsFcP(m%iFssep(1,1),1),
+     &           m%fsFcP(m%iFssep(1,1),1) + m%fsFcP(m%iFssep(1,1),2) - 1
             iFc = m%fsFc(j)
             do k = 1, 2
               iVx = m%fcVx(iFc,k)
               fccount = 0
               do l = m%vxFcP(iVx,1), m%vxFcP(iVx,1) + m%vxFcP(iVx,2) - 1
-                if (m%fcFs(m%vxFc(l)).eq.m%iFssep) fccount = fccount + 1
+                if (m%fcFs(m%vxFc(l)).eq.m%iFssep(1,1))
+     &            fccount = fccount + 1
               end do
               if (fccount.eq.1) then
                 icount = icount + 1
