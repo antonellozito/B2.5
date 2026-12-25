@@ -607,7 +607,7 @@ c*** New file
      ,                 trim(label)
 
 c Create a format string for the column headers
-        hlp_frf='(a,7(i3,a))'
+        hlp_frf='(a,7(i6,a))'
         if (nfl_tmp.gt.0) then
          write(hlp_frm,hlp_frf)
      ,    '(a1,7x,a4,5x,',ng_tmp,'(3x,a8,3x),',
