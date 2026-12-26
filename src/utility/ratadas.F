@@ -175,6 +175,9 @@ c     log10 of temperature,density
 c     return value
       real (kind=R8) ::
      *   ans
+c     mean square charge
+      real (kind=R8) ::
+     *   z2
 c     ionisation potentials
       real (kind=R8) ::
      *   ip(0:nc-1)
@@ -1034,6 +1037,24 @@ c     filling rtra(recombination)
           enddo
         enddo
       enddo
+c     filling rtz2(effective square charge)
+      write(*,*) 'rtz2'
+      write(nput,*) 'rtz2'
+      do ic=0,ncnct-1
+        dtmp1(1:ITMAXDzav,1:IDMAXDzav)=
+     .   DZA2(ic+1,1:ITMAXDzav,1:IDMAXDzav)
+        do cT=0,rtnt
+          logT=log10(rtt(cT))
+          do cD=0,rtnn
+            logD=log10(rtn(cD)/1.0e6_R8)
+            call int2d(DTMP1(1:itdimd,1:iddimd),
+     &       extrap_mode,itdimd,iddimd,
+     1       DTEVDza2,ITMAXDza2,DDENSDza2,IDMAXDza2,
+     2       logT,logD,ans)
+            rtz2(cT,cD,ic)=ans
+          enddo
+        enddo
+      enddo
 c     filling rtqa(electron heat loss), rtrd(line radiation) and rtbr(bremsstrahlung)
       write(*,*) 'rtqa,rtrd,rtbr'
       write(nput,*) 'rtqa,rtrd,rtbr'
@@ -1053,7 +1074,10 @@ c     filling rtqa(electron heat loss), rtrd(line radiation) and rtbr(bremsstrah
           do cD=0,rtnn
             logD=log10(rtn(cD)/1.0e6_R8)
             rtrd(cT,cD,ic)=0.0_R8
-            rtbr(cT,cD,ic)=1.69e-38_R8/qe*ic**2*sqrt(rtt(cT))
+c           mean square charge of partition ic, as limited in b2sqel
+            z2=max(real(izpmin(ic)**2,R8),
+     .        min(real(izpmax(ic)**2,R8),rtz2(cT,cD,ic)))
+            rtbr(cT,cD,ic)=1.69e-38_R8/qe*z2*sqrt(rtt(cT))
             if(fix_recomb.eq.0.or.nc.gt.zmax_recomb) then
               rtqa(cT,cD,ic)=rtbr(cT,cD,ic)
             else
@@ -1129,24 +1153,6 @@ c     filling rtzz(effective charge)
      1       DTEVDzav,ITMAXDzav,DDENSDzav,IDMAXDzav,
      2       logT,logD,ans)
             rtzz(cT,cD,ic)=ans
-          enddo
-        enddo
-      enddo
-c     filling rtz2(effective square charge)
-      write(*,*) 'rtz2'
-      write(nput,*) 'rtz2'
-      do ic=0,ncnct-1
-        dtmp1(1:ITMAXDzav,1:IDMAXDzav)=
-     .   DZA2(ic+1,1:ITMAXDzav,1:IDMAXDzav)
-        do cT=0,rtnt
-          logT=log10(rtt(cT))
-          do cD=0,rtnn
-            logD=log10(rtn(cD)/1.0e6_R8)
-            call int2d(DTMP1(1:itdimd,1:iddimd),
-     &       extrap_mode,itdimd,iddimd,
-     1       DTEVDza2,ITMAXDza2,DDENSDza2,IDMAXDza2,
-     2       logT,logD,ans)
-            rtz2(cT,cD,ic)=ans
           enddo
         enddo
       enddo
