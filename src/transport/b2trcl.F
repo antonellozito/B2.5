@@ -466,7 +466,7 @@ c     &   '21-moment viscosity already includes parallel viscosity!')
             end if
             if (mpg%cvOnClosedSurface(mpg%fcCv(iFc,1)) .and.
      &          mpg%cvOnClosedSurface(mpg%fcCv(iFc,2)))
-     >       epsf = 0.5_R8
+     >       epsf = 0.5_R8*epsf
           else
             iFt = mpg%cvFt(mpg%fcCv(iFc,1))
             if (iFt.gt.0.and.iFt.le.mpg%nFt) then
