@@ -7,6 +7,7 @@
      &  chci0_nofl, chci0, chci0_luc,
      &  chci0_al, chci0_al_luc, chci0_a, chci0_a_luc,
      &  vsaf0_luc, vsaf_drho_luc, vsaf_uAdp_luc, vsaf_uBdp_luc,
+     &  vsaf_hAdp_luc, vsaf_hBdp_luc,
      &  cvsahz0_nofl, cvsahz0, cvsahz0_luc, cvsahz_drho_luc,
      &  cvsa0_luc, cvsa_drho_luc,
      &  cvsa_hAdp, cvsa_hBdp, cvsa_hAdp_luc, cvsa_hBdp_luc,
@@ -63,6 +64,8 @@
      &  vsaf_drho_luc(nFc,0:1,0:ns-1),
      &  vsaf_uAdp_luc(nFc,0:1,0:nspecies-1,0:nspecies-1),
      &  vsaf_uBdp_luc(nFc,0:1,0:nspecies-1),
+     &  vsaf_hAdp_luc(nFc,0:1,0:nspecies-1,0:nspecies-1),
+     &  vsaf_hBdp_luc(nFc,0:1,0:nspecies-1),
      &  cvsahz0_luc(nFc,0:1,0:ns-1),
      &  cvsahz_drho_luc(nFc,0:1,0:ns-1),
      &  cvsa0_luc(nFc,0:1,0:ns-1),
@@ -874,6 +877,14 @@
 *    ..ion heat flux dependent viscosity on the cell boundary
       do i = 0, nspecies-1
         do j = 0, nspecies-1
+          wrk = eta_hAdp(:,i,j)
+          do iFc = 1, nFc
+            vsaf_hAdp_luc(iFc,0,i,j) =
+     &        (geo%fcVol(iFc,1)*wrk(mpg%fcCv(iFc,1))+
+     &         geo%fcVol(iFc,2)*wrk(mpg%fcCv(iFc,2)))/
+     &        (geo%fcVol(iFc,1)+geo%fcVol(iFc,2))
+          enddo
+          vsaf_hAdp_luc(:,1,i,j) = 0.0_R8
           call b2txcx (nCv, nFc, 0.0_R8,
      &     mode, geo, mpg, fcVolHz, fcSHz,
      &     eta_hAdp(:,i,j), cvsahz_hAdp(:,0,i,j))
@@ -882,6 +893,14 @@
      &     eta_hAdp(:,i,j), cvsa_hAdp(:,0,i,j))
         enddo
 
+        wrk = eta_hBdp(:,i)
+        do iFc = 1, nFc
+          vsaf_hBdp_luc(iFc,0,i) =
+     &      (geo%fcVol(iFc,1)*wrk(mpg%fcCv(iFc,1))+
+     &       geo%fcVol(iFc,2)*wrk(mpg%fcCv(iFc,2)))/
+     &      (geo%fcVol(iFc,1)+geo%fcVol(iFc,2))
+        enddo
+        vsaf_hBdp_luc(:,1,i) = 0.0_R8
         call b2txcx (nCv, nFc, 0.0_R8,
      &   mode, geo, mpg, fcVolHz, fcSHz,
      &   eta_hBdp(:,i), cvsahz_hBdp(:,0,i))
@@ -938,11 +957,15 @@
 !wdk todo:  add flux limit to vsaf_* arrays
       do i = 0, nspecies-1
         do j = 0, nspecies-1
+          vsaf_hAdp_luc(:,0,i,j) =
+     &      vsaf_hAdp_luc(:,0,i,j)*co%f_luc_et*co%alpha1f
           cvsahz_hAdp_luc(:,0,i,j) =
      &      cvsahz_hAdp(:,0,i,j)*co%f_luc_et*co%alpha1f
           cvsa_hAdp_luc(:,0,i,j) =
      &      cvsa_hAdp(:,0,i,j)*co%f_luc_et*co%alpha1f
         enddo
+        vsaf_hBdp_luc(:,0,i) = vsaf_hBdp_luc(:,0,i)*
+     &    co%f_luc_et*co%alpha1f
         cvsahz_hBdp_luc(:,0,i) = cvsahz_hBdp(:,0,i)*
      &    co%f_luc_et*co%alpha1f
         cvsa_hBdp_luc(:,0,i) = cvsa_hBdp(:,0,i)*

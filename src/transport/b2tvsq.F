@@ -519,10 +519,10 @@
 
 *       ..calculate the components of the parallel viscosity current
 *         connected with the heat flux 
-          fchvisq_a(:,0,is) = -0.4_R8*wrkf*gOnedBsq(:,1)*geo%fcS*
-     &      geo%fcQalf(:,0)
-          fchvisq_a(:,1,is) =  0.4_R8*wrkf*gOnedBsq(:,0)*geo%fcS*
-     &      geo%fcQalf(:,1)
+          fchvisq_a(:,0,is) = -0.4_R8*switch%fhe_vis_q*
+     &      fac_vis*wrkf*gOnedBsq(:,1)*geo%fcS*geo%fcQalf(:,0)
+          fchvisq_a(:,1,is) =  0.4_R8*switch%fhe_vis_q*
+     &      fac_vis*wrkf*gOnedBsq(:,0)*geo%fcS*geo%fcQalf(:,1)
 
          endif
 

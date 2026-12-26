@@ -108,6 +108,7 @@
       smbvh = 0.0_R8
       smbvv = 0.0_R8
       smbvi = 0.0_R8
+      wght  = 1.0_R8
 
       if(.not.is_neutral(isb)) then                                     !srv 26.10.08
 
