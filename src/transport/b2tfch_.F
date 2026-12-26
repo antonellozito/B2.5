@@ -130,7 +130,7 @@ c       call ipgetr ('b2tfhe_stochastic', fch_stochastic)                 !lk 31
         call b2tdia(nCv, nFc, nVx, ns, switch, geo, mpg, dv)
 *     ..calculate poloidal and radial components of viscosity parallel current
         call b2tvspa (nCv, nFc, nVx, ns, ismain, switch, geo, mpg,
-     &    pl%na, pl%ua, pl%ti, rt%rza, co%vsaf_cl, co%vsaf_drho,
+     &    pl%na, pl%ua, pl%ti, rt%rza, rt%rz2, co%vsaf_cl, co%vsaf_drho,
      &    co_ns%vsaf_uAdp_albe, co_ns%vsaf_uBdp_al, dv%fac_vis,
      &    dv%fchvispar_a, dv%fchvispar)
 *     ..calculate the contribution of viscosity perpendicular current    !srv 22.11.99

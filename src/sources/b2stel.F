@@ -438,9 +438,9 @@ c accounted for)
            srw%rramo(iCv,is) = srw%rramo(iCv,is)+t1*pl%ua(iCv,is)
            rramoreg(mpg%cvReg(iCv),is) =
      &      rramoreg(mpg%cvReg(iCv),is)+t1*pl%ua(iCv,is)
-           srw%rramo(iCv,is-1) = srw%rramo(iCv,is-1)+t1*pl%ua(iCv,is)
+           srw%rramo(iCv,is-1) = srw%rramo(iCv,is-1)-t1*pl%ua(iCv,is)
            rramoreg(mpg%cvReg(iCv),is-1) =
-     &      rramoreg(mpg%cvReg(iCv),is-1)+t1*pl%ua(iCv,is)
+     &      rramoreg(mpg%cvReg(iCv),is-1)-t1*pl%ua(iCv,is)
          endif
         enddo
        endif

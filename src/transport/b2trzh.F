@@ -2,11 +2,12 @@
 *.specification
 
       subroutine b2trzh (nCv, nFc, nVx, ns, switch,
-     &  geo, mpg, pl, dv, co,
+     &  geo, mpg, pl, dv, co, rt,
      &  hci0_al_luc, hci0_a_luc,
      &  chci0_nofl, chci0, chci0_luc,
      &  chci0_al, chci0_al_luc, chci0_a, chci0_a_luc,
      &  vsaf0_luc, vsaf_drho_luc, vsaf_uAdp_luc, vsaf_uBdp_luc,
+     &  vsaf_hAdp_luc, vsaf_hBdp_luc,
      &  cvsahz0_nofl, cvsahz0, cvsahz0_luc, cvsahz_drho_luc,
      &  cvsa0_luc, cvsa_drho_luc,
      &  cvsa_hAdp, cvsa_hBdp, cvsa_hAdp_luc, cvsa_hBdp_luc,
@@ -43,6 +44,7 @@
       type (geometry), intent (in) :: geo
       type (mapping), intent (in) :: mpg
       type (B2Plasma), intent (in) :: pl
+      type (B2Rates), intent (in) :: rt
       type (B2Derivatives), intent (inout) :: dv
 *   ..input/output arguments
       type (B2Coeff), intent (inout) :: co
@@ -62,6 +64,8 @@
      &  vsaf_drho_luc(nFc,0:1,0:ns-1),
      &  vsaf_uAdp_luc(nFc,0:1,0:nspecies-1,0:nspecies-1),
      &  vsaf_uBdp_luc(nFc,0:1,0:nspecies-1),
+     &  vsaf_hAdp_luc(nFc,0:1,0:nspecies-1,0:nspecies-1),
+     &  vsaf_hBdp_luc(nFc,0:1,0:nspecies-1),
      &  cvsahz0_luc(nFc,0:1,0:ns-1),
      &  cvsahz_drho_luc(nFc,0:1,0:ns-1),
      &  cvsa0_luc(nFc,0:1,0:ns-1),
@@ -117,7 +121,7 @@
 
 *   ..local variables
       integer mode
-      integer iCv, iFc, is, inucl, iz, i, j
+      integer iCv, iFc, is, inucl, i, j
       real (kind=R8) :: temp, gamma
       real (kind=R8) :: wrk(nCv), fcSHz(nFc), fcVolHz(nFc,2)
       real (kind=R8) :: cfl(nCv)
@@ -260,7 +264,7 @@
       eta_cl_a_only_fl = 0.0_R8     !srv 05.07.24 }
 
 *   ..calculate the average Z**2*n and density of each isonuclear sequence
-      call b2mod_zhfrtf_prep(nCv, ns, pl%na, pl%ua)
+      call b2mod_zhfrtf_prep(nCv, ns, pl%na, pl%ua, rt%rza, rt%rz2)
 
 *   ..calculate temperature gradients
       call b2mod_zhfrtf_tgta(nCv, nFc, nVx, ns, switch, geo, mpg,
@@ -553,11 +557,12 @@
           temp = sum(c_pi_uA(i,0:nspecies-1)*tau_Zh(i,0:nspecies-1)*
      &      (nal(iCv,0:nspecies-1)/nal(iCv,i)))
 
-          do iz= 1, znnucl_int(i)
-            eta_cl(iCv,nucl2s(i,iz)) =
-     &        pl%na(iCv,nucl2s(i,iz))*pl%ti(iCv)*
+          do is = 0, ns-1
+            if (is_neutral(is) .or. s2nucl(is).ne.i+1) cycle
+            eta_cl(iCv,is) =
+     &        pl%na(iCv,is)*pl%ti(iCv)*
      &       (temp+switch%zhcscorr*2.0_R8*c_pi_uB(i)*tau_Zh(i,i)*
-     &       (z2n_cv(iCv,i)/(nal(iCv,i)*iz**2)-1.0_R8))
+     &       (z2n_cv(iCv,i)/(nal(iCv,i)*rt%rz2(iCv,is))-1.0_R8))
           enddo
 
           do j = 0, nspecies-1
@@ -613,16 +618,17 @@
           eta_uBdp(iCv,i) = eta_uBdp(iCv,i)*
      &     (geo%cvBb(iCv,0)/geo%cvBb(iCv,3))**2
 
-          do iz= 1, znnucl_int(i)
-            eta_cl_a_only(iCv,nucl2s(i,iz)) =
-     &       pl%na(iCv,nucl2s(i,iz))*pl%ti(iCv)*
-     &       pl%na(iCv,nucl2s(i,iz))/nal(iCv,i)*
+          do is = 0, ns-1
+            if (is_neutral(is) .or. s2nucl(is).ne.i+1) cycle
+            eta_cl_a_only(iCv,is) =
+     &       pl%na(iCv,is)*pl%ti(iCv)*
+     &       pl%na(iCv,is)/nal(iCv,i)*
      &      (eta_uAdp(iCv,i,i)+switch%zhcscorr*eta_uBdp(iCv,i)*
-     &      (1/Ia(iCv,nucl2s(i,iz))-1.0_R8))
+     &      (1/Ia(iCv,is)-1.0_R8))
 
 *    ..apply flux limiting
-            eta_cl_a_only_fl(iCv,nucl2s(i,iz)) =
-     &       eta_cl_a_only(iCv,nucl2s(i,iz))*
+            eta_cl_a_only_fl(iCv,is) =
+     &       eta_cl_a_only(iCv,is)*
      &       cF_limv_al(i)
 
             do j = 0, nspecies-1
@@ -649,13 +655,12 @@
         enddo
 
 *   ..tilde I for each isonuclear sequence
-        do inucl = 0, nspecies-1
-          I_al(inucl)=0.0_R8
-          do iz = 1, znnucl_int(inucl)
-            I_al(inucl) = I_al(inucl)+
-     &        (pl%na(iCv,nucl2s(inucl,iz))/nal(iCv,inucl))**2/
-     &         Ia(iCv,nucl2s(inucl,iz))
-          enddo
+        I_al(0:nspecies-1) = 0.0_R8
+        do is = 0, ns-1
+          if (is_neutral(is)) cycle
+          inucl = s2nucl(is)-1
+          I_al(inucl) = I_al(inucl)+
+     &      (pl%na(iCv,is)/nal(iCv,inucl))**2/Ia(iCv,is)
         enddo
 
 *    ..calculate the classical ion conductivity correction
@@ -678,13 +683,13 @@
 
 *   ..ion heat conductivity for each charge state
         hci0_a(iCv,0:ns-1) = 0.0_R8
-        do i = 0, nspecies-1
-          do iz= 1, znnucl_int(i)
-            hci0_a(iCv,nucl2s(i,iz)) =
-     &        pl%na(iCv,nucl2s(i,iz))/nal(iCv,i)*
-     &       (hci0_al(iCv,i)+switch%zhcscorr*hciB_al(i)*
-     &        (z2n_cv(iCv,i)/(nal(iCv,i)*iz**2)-1.0_R8))
-          enddo
+        do is = 0, ns-1
+          if (is_neutral(is)) cycle
+          i = s2nucl(is)-1
+          hci0_a(iCv,is) =
+     &      pl%na(iCv,is)/nal(iCv,i)*
+     &     (hci0_al(iCv,i)+switch%zhcscorr*hciB_al(i)*
+     &      (z2n_cv(iCv,i)/(nal(iCv,i)*rt%rz2(iCv,is))-1.0_R8))
         enddo
 
         c_hw(0:nspecies-1,0:nspecies-1) =
@@ -708,40 +713,41 @@
 
 *    ..moments of the distribution function
           do inucl = 0, nspecies-1
-            do iz= 1, znnucl_int(inucl)
-              w_out(iCv,nucl2s(inucl,iz)) =
-     &          pl%ua(iCv,nucl2s(inucl,iz))-avm_u(iCv)
+            do is = 0, ns-1
+              if (is_neutral(is) .or. s2nucl(is).ne.inucl+1) cycle
+              w_out(iCv,is) =
+     &          pl%ua(iCv,is)-avm_u(iCv)
 
-              hTdp_out(iCv,nucl2s(inucl,iz)) =
+              hTdp_out(iCv,is) =
      &          sum(kappa_hTA(inucl,0:nspecies-1)*
      &              gtalc(iCv,0:nspecies-1))+
      &          switch%zhcscorr*kappa_hTB(inucl)*
-     &         (pl%na(iCv,nucl2s(inucl,iz))/nal(iCv,inucl)/
-     &          Ia(iCv,nucl2s(inucl,iz))*
-     &          gt_Ac(iCv,nucl2s(inucl,iz))-
+     &         (pl%na(iCv,is)/nal(iCv,inucl)/
+     &          Ia(iCv,is)*
+     &          gt_Ac(iCv,is)-
      &          gtalc(iCv,inucl))
 
-              hwdp_out(iCv,nucl2s(inucl,iz)) =
+              hwdp_out(iCv,is) =
      &          sum(c_hw(0:nspecies-1,inucl)*
-     &              (pl%ua(iCv,nucl2s(inucl,iz))-
+     &              (pl%ua(iCv,is)-
      &               av_ualpha(iCv,0:nspecies-1)))
 
-              rTdpgamma_out(iCv,nucl2s(inucl,iz)) =
+              rTdpgamma_out(iCv,is) =
      &          sum(kappa_rTA(inucl,0:nspecies-1)*
      &              gtalc(iCv,0:nspecies-1))+
      &          switch%zhcscorr*kappa_rTB(inucl)*
-     &         (pl%na(iCv,nucl2s(inucl,iz))/nal(iCv,inucl)/
-     &          Ia(iCv,nucl2s(inucl,iz))*
-     &          gt_Ac(iCv,nucl2s(inucl,iz))-
+     &         (pl%na(iCv,is)/nal(iCv,inucl)/
+     &          Ia(iCv,is)*
+     &          gt_Ac(iCv,is)-
      &          gtalc(iCv,inucl))
 
-              rwdpgamma_out(iCv,nucl2s(inucl,iz)) =
+              rwdpgamma_out(iCv,is) =
      &          sum(c_rw(0:nspecies-1,inucl)*
-     &             (pl%ua(iCv,nucl2s(inucl,iz))-
+     &             (pl%ua(iCv,is)-
      &              av_ualpha(iCv,0:nspecies-1)))
 
-              piu_out(iCv,nucl2s(inucl,iz)) =
-     &          -4.0e0_R8/3.0e0_R8*eta_cl(iCv,nucl2s(inucl,iz))/
+              piu_out(iCv,is) =
+     &          -4.0e0_R8/3.0e0_R8*eta_cl(iCv,is)/
      &          ((geo%cvBb(iCv,0)/geo%cvBb(iCv,3))**2)*gavm_uc(iCv)
 
             enddo
@@ -871,6 +877,14 @@
 *    ..ion heat flux dependent viscosity on the cell boundary
       do i = 0, nspecies-1
         do j = 0, nspecies-1
+          wrk = eta_hAdp(:,i,j)
+          do iFc = 1, nFc
+            vsaf_hAdp_luc(iFc,0,i,j) =
+     &        (geo%fcVol(iFc,1)*wrk(mpg%fcCv(iFc,1))+
+     &         geo%fcVol(iFc,2)*wrk(mpg%fcCv(iFc,2)))/
+     &        (geo%fcVol(iFc,1)+geo%fcVol(iFc,2))
+          enddo
+          vsaf_hAdp_luc(:,1,i,j) = 0.0_R8
           call b2txcx (nCv, nFc, 0.0_R8,
      &     mode, geo, mpg, fcVolHz, fcSHz,
      &     eta_hAdp(:,i,j), cvsahz_hAdp(:,0,i,j))
@@ -879,6 +893,14 @@
      &     eta_hAdp(:,i,j), cvsa_hAdp(:,0,i,j))
         enddo
 
+        wrk = eta_hBdp(:,i)
+        do iFc = 1, nFc
+          vsaf_hBdp_luc(iFc,0,i) =
+     &      (geo%fcVol(iFc,1)*wrk(mpg%fcCv(iFc,1))+
+     &       geo%fcVol(iFc,2)*wrk(mpg%fcCv(iFc,2)))/
+     &      (geo%fcVol(iFc,1)+geo%fcVol(iFc,2))
+        enddo
+        vsaf_hBdp_luc(:,1,i) = 0.0_R8
         call b2txcx (nCv, nFc, 0.0_R8,
      &   mode, geo, mpg, fcVolHz, fcSHz,
      &   eta_hBdp(:,i), cvsahz_hBdp(:,0,i))
@@ -935,11 +957,15 @@
 !wdk todo:  add flux limit to vsaf_* arrays
       do i = 0, nspecies-1
         do j = 0, nspecies-1
+          vsaf_hAdp_luc(:,0,i,j) =
+     &      vsaf_hAdp_luc(:,0,i,j)*co%f_luc_et*co%alpha1f
           cvsahz_hAdp_luc(:,0,i,j) =
      &      cvsahz_hAdp(:,0,i,j)*co%f_luc_et*co%alpha1f
           cvsa_hAdp_luc(:,0,i,j) =
      &      cvsa_hAdp(:,0,i,j)*co%f_luc_et*co%alpha1f
         enddo
+        vsaf_hBdp_luc(:,0,i) = vsaf_hBdp_luc(:,0,i)*
+     &    co%f_luc_et*co%alpha1f
         cvsahz_hBdp_luc(:,0,i) = cvsahz_hBdp(:,0,i)*
      &    co%f_luc_et*co%alpha1f
         cvsa_hBdp_luc(:,0,i) = cvsa_hBdp(:,0,i)*

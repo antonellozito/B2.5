@@ -7,7 +7,7 @@
 -44485.0            ! parameter A in the Vapor pressure : 10^(A/T+B)
 12.74               ! parameter B in the Vapor pressure : 10^(A/T+B)
 0.90                ! sticking coefficient for vapor pressure calculation
-3422.0              ! melting temperature (K)
+3695.0              ! melting temperature (K)
 284.5e3             ! heat of fusion (J/Kg)
 
 

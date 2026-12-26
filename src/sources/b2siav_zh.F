@@ -27,7 +27,7 @@
       use b2mod_zhfrtf
      & , only : nal, Z_to_m1_ast, Ia
       use b2mod_b2mrel
-     & , only : amnucl, s2nucl, nucl2s, znnucl_int
+     & , only : amnucl, s2nucl
       use b2mod_subsys
       implicit none
 *   ..input arguments (unchanged on exit)
@@ -71,7 +71,7 @@
 *.declarations
 
 *   ..local variables
-      integer ic, iCv, iFc, iFt, k, inucl, iz
+      integer ic, iCv, iFc, iFt, is, k, inucl
       character chns*3, chk*1                                           !srv 17.06.02
       real (kind=R8) ::
      *     t0, ft, ft_h                                                 !srv 16.10.17
@@ -108,6 +108,7 @@
       smbvh = 0.0_R8
       smbvv = 0.0_R8
       smbvi = 0.0_R8
+      wght  = 1.0_R8
 
       if(.not.is_neutral(isb)) then                                     !srv 26.10.08
 
@@ -484,13 +485,14 @@
               if(inucl.ne.s2nucl(isb)-1) then
 
                 wrkf0=0.0_R8
-                do iz= 1, znnucl_int(inucl)
+                do is = 0, ns-1
+                  if (is_neutral(is) .or. s2nucl(is).ne.inucl+1) cycle
 
-                  u_res_b = ua(:,nucl2s(inucl,iz))*wrk2
+                  u_res_b = ua(:,is)*wrk2
                   call grad_p(nCv, nFc, nVx, 0, geo, mpg, u_res_b,
      &              wrkv, wrkf1)
 
-                  wrk1 = na(:,nucl2s(inucl,iz))*ti
+                  wrk1 = na(:,is)*ti
                   call intface(nCv,nFc,mpg%fcCv,wght,wrk1,wrkf2)
 
                   wrkf0 = wrkf0 + wrkf1*wrkf2
@@ -504,17 +506,16 @@
             enddo
 
             wrkf0=0.0_R8
-            do iz = 1, znnucl_int(s2nucl(isb)-1)
-              !wdk not clear if Zh-closure applies to bundling;
-              !wdk if yes: need to update if-condition here
-              if(iz.ne.nint(maxval(rzb)).or.
-     &           iz.ne.nint(minval(rzb))) then
+            do is = 0, ns-1
+              !other charge states of the same element
+              if (.not.is_neutral(is) .and. is.ne.isb .and.
+     &            s2nucl(is).eq.s2nucl(isb)) then
 
-                u_res_b = ua(:,nucl2s(s2nucl(isb)-1,iz))*wrk2
+                u_res_b = ua(:,is)*wrk2
                 call grad_p(nCv, nFc, nVx, 0, geo, mpg, u_res_b,
      &            wrkv, wrkf1)
 
-                wrk1 = na(:,nucl2s(s2nucl(isb)-1,iz))*ti
+                wrk1 = na(:,is)*ti
                 call intface(nCv,nFc,mpg%fcCv,wght,wrk1,wrkf2)
 
                 wrkf0 = wrkf0 + wrkf1*wrkf2

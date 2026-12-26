@@ -327,7 +327,8 @@ csw 01oct2012 initialize potential if necessary
      &  st%co%csig_an, st%pl%po, st%dv%ne, st%pl%na, st%rt%rza,
      &  st%dv%fchanml_a, st%dv%fchanml)
       call b2tvspa (nCv, nFc, nVx, ns, ismain, switch, geo, mpg,
-     &  st%pl%na, st%pl%ua, st%pl%ti, st%rt%rza, st%co%vsaf_cl,
+     &  st%pl%na, st%pl%ua, st%pl%ti, st%rt%rza, st%rt%rz2,
+     &  st%co%vsaf_cl,
      &  st%co%vsaf_drho, st%co_ns%vsaf_uAdp_albe,
      &  st%co_ns%vsaf_uBdp_al, st%dv%fac_vis, st%dv%fchvispar_a,
      &  st%dv%fchvispar)
@@ -461,7 +462,8 @@ c b2npmo with rxf = 0 and recompute fluxes.
      &  st%co%csig_an, st%pl%po, st%dv%ne, st%pl%na, st%rt%rza,
      &  st%dv%fchanml_a, st%dv%fchanml)
       call b2tvspa (nCv, nFc, nVx, ns, ismain, switch, geo, mpg,
-     &  st%pl%na, st%pl%ua, st%pl%ti, st%rt%rza, st%co%vsaf_cl,
+     &  st%pl%na, st%pl%ua, st%pl%ti, st%rt%rza, st%rt%rz2,
+     &  st%co%vsaf_cl,
      &  st%co%vsaf_drho, st%co_ns%vsaf_uAdp_albe,
      &  st%co_ns%vsaf_uBdp_al, st%dv%fac_vis, st%dv%fchvispar_a,
      &  st%dv%fchvispar)
@@ -755,7 +757,7 @@ c      with diamagnetic drift part                                       !srv 13
      &  st%pl, st%dv, st%co, st%rt, st_ext, .true.)                      !djm Jan2017
 csw 30apr2014 added fna_he, 17sep2014 added ua,cvsa
       call b2tfhi_(nCv, nFc, nVx, ns, ismain, switch, geo, mpg,          !srv 13.10.06
-     &  st%pl, st%dv, st%co, .true.)                                     !djm Jan2017
+     &  st%pl, st%dv, st%co, st%rt, .true.)                              !djm Jan2017
       st%dv%floi_noc = st%dv%floi                                        !srv 24.10.02
       st%dv%floe_noc = st%dv%floe                                        !srv 24.10.02
       call b2xpen (nCv, nFc, ns, mpg, switch,
