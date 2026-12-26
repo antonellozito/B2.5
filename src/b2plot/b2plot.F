@@ -1856,7 +1856,7 @@ c Zhdanov coefficients from b2trzh as in b2tral, outputs kept local
      &  cvsahz_uBdp_al(mpg%nFc,0:1,0:nspecies-1)
 
       call b2trzh (mpg%nCv, mpg%nFc, mpg%nVx, ns, switch,
-     &  geo, mpg, state%pl, state%dv, state%co,
+     &  geo, mpg, state%pl, state%dv, state%co, state%rt,
      &  hci_al_ast, hci_a,
      &  chci0_nofl, chci0_fl, chci0_luc,
      &  chci0_al, chci_al_luc, chci0_a, chci_a,

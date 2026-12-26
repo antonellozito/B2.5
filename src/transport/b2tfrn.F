@@ -250,7 +250,8 @@ cwdk  interpolate to cell faces!
       if (switch%Zhdanov_closure.eq.1 .and.
      &   (switch%Zhdanov_test.eq.0 .or. switch%Zhdanov_nc.eq.1) .and.
      &    switch%Zhdanov_vel_heat.eq.1) then                            !som 13.07.21
-        call b2tfvh (nCv, nFc, ns, geo, mpg, pl%na, pl%ua, floi_vhx)
+        call b2tfvh (nCv, nFc, ns, geo, mpg, pl%na, pl%ua, rt%rza,
+     &    rt%rz2, floi_vhx)
       endif
 
 * ..compute fluxes

@@ -793,7 +793,7 @@ contains
         call b2tvspa(mpg%nCv, mpg%nFc, mpg%nVx, ns, ismain,          &
             &        switch, geo, mpg,                               &
             &        state%pl%na, state%pl%ua, state%pl%ti,          &
-            &        state%rt%rza, state%co%vsaf_cl,                 &
+            &        state%rt%rza, state%rt%rz2, state%co%vsaf_cl,   &
             &        state%co%vsaf_drho, state%co_ns%vsaf_uAdp_albe, &
             &        state%co_ns%vsaf_uBdp_al, state%dv%fac_vis,     &
             &        state%dv%fchvispar_a, state%dv%fchvispar)

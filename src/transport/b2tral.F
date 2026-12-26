@@ -12,7 +12,7 @@
      & , only : avm_u, w_out, hTdp_out, hwdp_out,
      &          rTdpgamma_out, rwdpgamma_out
       use b2mod_b2mrel
-     & , only : nucl2s, znnucl_int
+     & , only : s2nucl
 !WG_TBD      use b2mod_neoclassical
       use b2mod_switches
       use b2us_geo
@@ -114,7 +114,7 @@
 *.declarations
 
 *   ..local variables
-      integer iFc, is, is0, iz, inucl
+      integer iFc, is, is0, inucl
       character(3) chns, chns0                                          !srv 17.06.08
       real (kind=R8) ::
      1  chvi0(nFc,0:1), csig0(nFc,0:1), calf0(nFc,0:1), chci0(nFc,0:1),
@@ -191,7 +191,7 @@
         call b2tlnl (nCv, switch, switch%icase_ii, pl%te, pl%ti, dv%ne,
      &    dv%lnlam)                                                     !srv 01.07.09  20.09.11
         call b2trzh (nCv, nFc, nVx, ns, switch,
-     &    geo, mpg, pl, dv, co,
+     &    geo, mpg, pl, dv, co, rt,
      &    co_ns%hci_al_ast, co%hci_a,
      &    chci0_nofl, chci0_fl, chci0_luc,
      &    chci0_al, chci_al_luc, chci0_a, co%chci_a,
@@ -210,12 +210,11 @@
 
 *   ..compute ion heat conductivity summed over charge states
         co_ns%chci_al_ast = 0.0_R8
-        do inucl=0,nspecies-1
-          do iz= 1, znnucl_int(inucl)
-            co_ns%chci_al_ast(:,0,inucl) =
-     &        co_ns%chci_al_ast(:,0,inucl) +
-     &        co%chci_a(:,0,nucl2s(inucl,iz))
-          enddo
+        do is = 0, ns-1
+          if (is_neutral(is)) cycle
+          inucl = s2nucl(is)-1
+          co_ns%chci_al_ast(:,0,inucl) =
+     &      co_ns%chci_al_ast(:,0,inucl) + co%chci_a(:,0,is)
         enddo
 
         if (switch%Zhdanov_test.eq.0 .and.

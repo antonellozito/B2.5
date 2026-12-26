@@ -2,7 +2,7 @@
 *.specification
 
       subroutine b2tvspa (nCv, nFc, nVx, ns, ismain, switch, geo, mpg,  !srv 20.09.06 { 16.10.17
-     &   na, ua, ti, rza, vsaf_cl, vsaf_drho,vsaf_uAdp_albe,
+     &   na, ua, ti, rza, rz2, vsaf_cl, vsaf_drho, vsaf_uAdp_albe,
      &   vsaf_uBdp_al, fac_vis, fchvispar_a, fchvispar)                 !srv 22.06.08
       use b2mod_types
       use b2mod_boundary_namelist
@@ -13,7 +13,7 @@
      , , only: avm_u, nal,                                              !som 17.08.21 30.04.24
      &         b2mod_zhfrtf_avm_u, b2mod_zhfrtf_prep                    !som 18.08.21 30.04.24
       use b2mod_b2mrel
-     & , only : s2nucl, nucl2s, znnucl_int
+     & , only : s2nucl
       use b2mod_switches
       use b2us_geo
       use b2us_map
@@ -32,6 +32,7 @@
       type (mapping), intent (in) :: mpg
       real (kind=R8) ::
      &  na(nCv,0:ns-1), ua(nCv,0:ns-1), ti(nCv), rza(nCv,0:ns-1),
+     &  rz2(nCv,0:ns-1),
      &  vsaf_cl(nFc,0:1,0:ns-1), vsaf_drho(nFc,0:1,0:ns-1),
      &  vsaf_uAdp_albe(nFc,0:1,0:nspecies-1,0:nspecies-1),
      &  vsaf_uBdp_al(nFc,0:1,0:nspecies-1), fac_vis(nFc)
@@ -54,7 +55,7 @@
 *   ..global named constants
 
 *   ..local variables
-      integer is, iFc, inucl, iz
+      integer is, is2, iFc, inucl
       real (kind=R8) ::
      *   dvpar(nFc),
      *   wrk(nCv), wrk0(nFc), wrk1(nFc), wrk2(nFc), wrk3(nFc),
@@ -78,7 +79,7 @@
 *   ..re-calculate mass-averaged velocity
         call b2mod_zhfrtf_avm_u(nCv, ns, na, ua)                        !som 16.08.21
 *   ..re-calculate isonuclear density
-        call b2mod_zhfrtf_prep(nCv,ns,na,ua)                            !som 30.04.24
+        call b2mod_zhfrtf_prep(nCv,ns,na,ua,rza,rz2)                    !som 30.04.24
       endif
 
       wght  = 1.0_R8
@@ -140,12 +141,13 @@
              if(inucl.ne.s2nucl(is)-1) then
 
               wrk2 = 0.0_R8
-              do iz = 1, znnucl_int(inucl)
+              do is2 = 0, ns-1
+               if (is_neutral(is2) .or. s2nucl(is2).ne.inucl+1) cycle
 
-               wrk = ua(:,nucl2s(inucl,iz))*sqrt(geo%cvBb(:,3))
+               wrk = ua(:,is2)*sqrt(geo%cvBb(:,3))
                call grad_p(nCv, nFc, nVx, 0, geo, mpg, wrk, wrkVx, wrk3)
 
-               wrk = na(:,nucl2s(inucl,iz))*ti
+               wrk = na(:,is2)*ti
                call intface(nCv,nFc,mpg%fcCv,wght,wrk,wrk4)
 
                wrk2 = wrk2 + wrk3*wrk4
@@ -158,16 +160,15 @@
             enddo
 
             wrk2 = 0.0_R8
-            do iz = 1, znnucl_int(s2nucl(is)-1)
-             !wdk not clear if Zh-closure applies to bundling;
-             !wdk if yes: need to update if-condition here
-             if(iz.ne.nint(maxval(rza(:,is))).or.
-     &          iz.ne.nint(minval(rza(:,is)))) then
+            do is2 = 0, ns-1
+             !other charge states of the same element
+             if (.not.is_neutral(is2) .and. is2.ne.is .and.
+     &           s2nucl(is2).eq.s2nucl(is)) then
 
-              wrk = ua(:,nucl2s(s2nucl(is)-1,iz))*sqrt(geo%cvBb(:,3))
+              wrk = ua(:,is2)*sqrt(geo%cvBb(:,3))
               call grad_p(nCv, nFc, nVx, 0, geo, mpg, wrk, wrkVx, wrk3)
 
-              wrk = na(:,nucl2s(s2nucl(is)-1,iz))*ti
+              wrk = na(:,is2)*ti
               call intface(nCv,nFc,mpg%fcCv,wght,wrk,wrk4)
 
               wrk2 = wrk2 + wrk3*wrk4

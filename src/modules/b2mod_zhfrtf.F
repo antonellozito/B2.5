@@ -114,13 +114,13 @@
       end subroutine dealloc_b2mod_zhfrtf_df
 
 !...................................................................................
-      subroutine b2mod_zhfrtf_prep(nCv,ns,na,ua)
+      subroutine b2mod_zhfrtf_prep(nCv,ns,na,ua,rza,rz2)
       implicit none
       integer :: nCv, ns
       real (kind=R8) :: na(nCv,0:ns-1),
-     &  ua(nCv,0:ns-1)
+     &  ua(nCv,0:ns-1), rza(nCv,0:ns-1), rz2(nCv,0:ns-1)
 *   ..local variables
-      integer :: inucl, iz
+      integer :: inucl, is
 *-----------------------------------------------------------------------
 *.documentation
 *
@@ -140,34 +140,32 @@
 *         of the isonuclear sequence
 *     av_ualpha: Ia weighted average flow velocityi
 *         of the isonuclear sequence
+*     Every species counts once: a bundle of charge states enters with
+*     its mean charge rza and its mean squared charge rz2.
 *
 *-----------------------------------------------------------------------
 
 *   ..calculate the average Z**2*n and numerical density of the isonuclear sequence
       z2n_cv = 0.0_R8
       nal = 0.0_R8
-      do inucl = 0, nspecies-1
-        do iz = 1, znnucl_int(inucl)
-          z2n_cv(:,inucl) = z2n_cv(:,inucl) +
-     &      iz**2*na(:,nucl2s(inucl,iz))
-          nal(:,inucl) = nal(:,inucl) +
-     &      na(:,nucl2s(inucl,iz))
-        enddo
+      do is = 0, ns-1
+        if (is_neutral(is)) cycle
+        inucl = s2nucl(is)-1
+        z2n_cv(:,inucl) = z2n_cv(:,inucl) + rz2(:,is)*na(:,is)
+        nal(:,inucl) = nal(:,inucl) + na(:,is)
       enddo
 
 *   ..Ia ratio and Ia weighted average velocity of the one type of ions
       Ia = 0.0_R8
       av_ualpha = 0.0_R8
       Z_to_m1_ast = 0.0_R8
-      do inucl = 0, nspecies-1
-        do iz= 1, znnucl_int(inucl)
-          Ia(:,nucl2s(inucl,iz)) =
-     &      iz**2*na(:,nucl2s(inucl,iz))/z2n_cv(:,inucl)
-          av_ualpha(:,inucl) = av_ualpha(:,inucl) +
-     &      Ia(:,nucl2s(inucl,iz))*ua(:,nucl2s(inucl,iz))
-          Z_to_m1_ast(:,inucl) = Z_to_m1_ast(:,inucl) +
-     &      na(:,nucl2s(inucl,iz))/(iz*nal(:,inucl))
-        enddo
+      do is = 0, ns-1
+        if (is_neutral(is)) cycle
+        inucl = s2nucl(is)-1
+        Ia(:,is) = rz2(:,is)*na(:,is)/z2n_cv(:,inucl)
+        av_ualpha(:,inucl) = av_ualpha(:,inucl) + Ia(:,is)*ua(:,is)
+        Z_to_m1_ast(:,inucl) = Z_to_m1_ast(:,inucl) +
+     &    na(:,is)/(rza(:,is)*nal(:,inucl))
       enddo
 
       return
@@ -240,7 +238,7 @@
      *  na(nCv,0:ns-1), ua(nCv,0:ns-1), ti(nCv)
 
 *   ..local variables
-      integer is, iz, inucl
+      integer is, inucl
       real (kind=R8) :: rho(nCv), w_A(nCv,0:ns-1),
      &   t_A(nCv,0:ns-1), wrkv(nVx)
 
@@ -297,11 +295,11 @@
 
 *   ..effective temperature gradient of each isonuclear sequence in the cell center
       gtalc = 0.0_R8
-      do inucl = 0, nspecies-1
-        do iz = 1, znnucl_int(inucl)
-          gtalc(:,inucl)= gtalc(:,inucl) +
-     &     na(:,nucl2s(inucl,iz))/nal(:,inucl)*gt_Ac(:,nucl2s(inucl,iz))
-        end do
+      do is = 0, ns-1
+        if (is_neutral(is)) cycle
+        inucl = s2nucl(is)-1
+        gtalc(:,inucl)= gtalc(:,inucl) +
+     &   na(:,is)/nal(:,inucl)*gt_Ac(:,is)
       end do
 
 *   ..average velocity gradient in the cell center
