@@ -489,6 +489,11 @@ c     &   '21-moment viscosity already includes parallel viscosity!')
      &     /(1.0_R8+1.03_R8*sqrt(nu2f)+0.31_R8*nu2f)
      &     +1.17_R8*(epsf**3)*nu2f
      &     /(1.0_R8+0.74_R8*sqrt(epsf**3)*nu2f)
+          ! neoclassical factor of the heat flux dependent viscosity
+          co%alpha1f(iFc) = ((-0.17_R8+1.05_R8*sqrt(nu2f)
+     &     +2.7_R8*nu2f**2*epsf**3)
+     &     /(1.0_R8+0.7_R8*sqrt(nu2f)
+     &     +nu2f**2*epsf**3)-1.0_R8)/1.7_R8
           ! compute flux limits
           co%f_luc_ke(iFc) = 1.0_R8/k1f*0.58_R8*sqrt(epsf**3)
           co%f_luc_ki(iFc) = 1.0_R8/k2f*1.60_R8*sqrt(epsf**3)
