@@ -1,6 +1,7 @@
 *-----------------------------------------------------------------------
 *.specification
-      subroutine b2tfvh(nCv, nFc, ns, geo, mpg, na, ua, floi_vhx)
+      subroutine b2tfvh(nCv, nFc, ns, geo, mpg, na, ua, rza, rz2,
+     &  floi_vhx)
       use b2mod_types
       use b2mod_subsys
       use b2mod_zhfrtf
@@ -14,7 +15,7 @@
       type (geometry), intent (in) :: geo
       type (mapping), intent (in) :: mpg
       real (kind=R8) ::
-     &  ua(nCv,0:ns-1), na(nCv,0:ns-1)
+     &  ua(nCv,0:ns-1), na(nCv,0:ns-1), rza(nCv,0:ns-1), rz2(nCv,0:ns-1)
 *   ..output arguments
       real (kind=R8) ::
      *  floi_vhx(nFc)
@@ -44,7 +45,7 @@
       call subini ('b2tfvh')
 *   ..main
 *   ..recalculate velocities and densities
-      call b2mod_zhfrtf_prep(nCv,ns,na,ua)
+      call b2mod_zhfrtf_prep(nCv,ns,na,ua,rza,rz2)
 
 *   ..velocity-dependent heat flux in the cell center
       cfloi_vh = 0.0_R8

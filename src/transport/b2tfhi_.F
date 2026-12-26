@@ -1,7 +1,7 @@
 *-----------------------------------------------------------------------
 *.specification
       subroutine b2tfhi_ (nCv, nFc, nVx, ns, ismain, switch, geo, mpg,   !srv 13.10.06
-     &   pl, dv, co, balance)                                            !djm Jan2017
+     &   pl, dv, co, rt, balance)                                        !djm Jan2017
       use b2mod_types
       use b2mod_math
       use b2mod_constants
@@ -36,6 +36,7 @@
       type (geometry), intent (in) :: geo
       type (mapping), intent (in) :: mpg
       type(B2Plasma), intent (in) :: pl
+      type(B2Rates), intent (in) :: rt
       logical balance                                                   !djm Jan2017
 *   ..input/output arguments (unspecified on entry)
       type(B2Coeff), intent (inout) :: co
@@ -194,7 +195,8 @@ c       call ipgeti ('b2tfhi_lim_flux', lim_flux)                        !srv 04
       if (switch%Zhdanov_closure.eq.1 .and.
      &   (switch%Zhdanov_test.eq.0 .or. switch%Zhdanov_nc.eq.1) .and.
      &    switch%Zhdanov_vel_heat.eq.1) then                            !som 13.07.21
-        call b2tfvh (nCv, nFc, ns, geo, mpg, pl%na, pl%ua, floi_vhx)
+        call b2tfvh (nCv, nFc, ns, geo, mpg, pl%na, pl%ua, rt%rza,
+     &    rt%rz2, floi_vhx)
       endif
 
 *   ..contributions from currents
