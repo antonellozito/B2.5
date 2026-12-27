@@ -237,6 +237,11 @@
 *     B2UF reads in an unformatted b2fplasmf file, and writes out a
 *     a formatted plasma state (b2fplasmf) file.
 *
+*     B2NEOOUTPUT writes the neoclassical transport coefficients of the
+*     current time to the file b2neo.nc.
+*
+*     B2CRNEOCDF creates the file b2neo.nc.
+*
 *     B2NEWS_ performs one inner iteration for the B2.5 equations.
 *     This routine defines the core structure of the solution
 *     algorithm.
