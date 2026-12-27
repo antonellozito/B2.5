@@ -46,7 +46,7 @@
       logical, save :: region_flags(CVREGMAX,nkind_coeff), no_pflux,
      1 poloidal_scaling(nscale), no_div
       integer, save :: scaling_ix_begin(nscale), scaling_ix_end(nscale)
-      integer, save :: elm_ix_begin, elm_ix_end, elm_ixref
+      real (kind=R8), save :: elm_ix_begin, elm_ix_end, elm_ixref
 !     poloidal shape of the ELM profiles and cells where they apply
       real (kind=R8), allocatable, save :: elm_shape(:)
       logical, allocatable, save :: elm_cells(:)
@@ -781,7 +781,8 @@ c                   private-flux/divertor classification.
      1             (ldiv.and.no_div))) then
 
                     prof(1:nomp)=pf(1:nomp)
-                    if (elm_frac(kind_coeff).gt.0.0_R8) then
+                    if (elm_frac(kind_coeff).gt.0.0_R8 .and.
+     &                  .not.(lpflux.or.ldiv)) then
                       elm_scale=elm_ballooning(iCv,kind_coeff)
                       prof(1:nomp)=pf(1:nomp)*(1.0_R8-elm_scale)+
      &                 pelm(1:nomp)*elm_scale
@@ -888,7 +889,8 @@ c                 private-flux/divertor classification.
      1            (ldiv.and.no_div))) then
 
                   prof(1:nomp)=pf(1:nomp)
-                  if (elm_frac(kind_coeff).gt.0.0_R8) then
+                  if (elm_frac(kind_coeff).gt.0.0_R8 .and.
+     &                .not.(lpflux.or.ldiv)) then
                     elm_scale=elm_ballooning(iCv,kind_coeff)
                     prof(1:nomp)=pf(1:nomp)*(1.0_R8-elm_scale)+
      &               pelm(1:nomp)*elm_scale
@@ -1106,44 +1108,61 @@ c                 private-flux/divertor classification.
       type(geometry), intent(in) :: geo
       integer :: cloFt(mpg%nFt), cvInn(mpg%nCv), cvOut(mpg%nCv)
       integer :: nClo, iCv, iCn, iCvRef, iFc, iFt, i, j, k, n, i1, i2,
-     &           ix, iy, nnb
-      real (kind=R8) :: theta(mpg%nCv), next(mpg%nCv), w
+     &           nnb
+      real (kind=R8) :: theta(mpg%nCv), angle(mpg%nCv), next(mpg%nCv),
+     &                  xc, yc, w
 
 *   This routine sets, for the ELM profiles:
 *     elm_shape - cosine of half the generalized poloidal angle, counted
 *                 on the innermost closed flux tube from the reference
 *                 position, and constant across the flux surfaces;
 *                 -1 in the cells not facing the core
-*     elm_cells - cells between elm_ix_begin and elm_ix_end
-      call xertst(mpg%isClassicalGrid.eq.1.or.(elm_ix_begin.eq.-2.and.
-     & elm_ix_end.eq.-2.and.elm_ixref.eq.-2),
-     & 'ELM_IX_BEGIN, ELM_IX_END and ELM_IXREF need a classical grid')
+*     elm_cells - cells between the poloidal angles elm_ix_begin and
+*                 elm_ix_end
       if (.not.allocated(elm_shape))
      & allocate(elm_shape(mpg%nCv), elm_cells(mpg%nCv))
       elm_cells=.true.
-      if (elm_ix_begin.ne.-2 .or. elm_ix_end.ne.-2) then
-        do iy=-1,mpg%ny
-          do ix=-1,mpg%nx
-            iCv=mpg%imapCv(ix,iy)
-            if (iCv.gt.0) elm_cells(iCv)=
-     &       ix.ge.elm_ix_begin.and.ix.le.elm_ix_end
-          enddo
-        enddo
-      endif
-
       elm_shape=-1.0_R8
       call closed_tubes(mpg,geo,nClo,cloFt,cvInn,cvOut)
-      if (nClo.eq.0) return
-      iFt=cloFt(1)
-      if (elm_ixref.ne.-2) then
-        call xertst(elm_ixref.ge.-1.and.elm_ixref.le.mpg%nx,
-     &   'faulty argument ELM_IXREF')
-        iCvRef=mpg%imapCv(elm_ixref,0)
-      else
-        call xertst(ft_omp(iFt).gt.0,
-     &   'innermost flux tube not at the outer midplane')
-        iCvRef=omp(ft_omp(iFt))
+      if (nClo.eq.0) then
+        call xertst(elm_ix_end-elm_ix_begin.ge.360.0_R8 .and.
+     &   elm_ixref.eq.0.0_R8,
+     &   'ELM_IX_BEGIN, ELM_IX_END, ELM_IXREF need closed flux tubes')
+        return
       endif
+      iFt=cloFt(1)
+      call xertst(ft_omp(iFt).gt.0,
+     & 'innermost flux tube not at the outer midplane')
+      iCvRef=omp(ft_omp(iFt))
+
+*   ..geometrical poloidal angle (degrees) around the centre of the
+*     innermost flux tube: 0 at the outer midplane, positive clockwise
+      i1=mpg%ftCvP(iFt,1)
+      i2=mpg%ftCvP(iFt,1)+mpg%ftCvP(iFt,2)-1
+      xc=0.5_R8*(minval(geo%cvX(mpg%ftCv(i1:i2)))+
+     &           maxval(geo%cvX(mpg%ftCv(i1:i2))))
+      yc=0.5_R8*(minval(geo%cvY(mpg%ftCv(i1:i2)))+
+     &           maxval(geo%cvY(mpg%ftCv(i1:i2))))
+      write(*,'(1x,a,2f8.3)')
+     & 'ELM profiles: centre of the poloidal angles (R,Z) = ',xc,yc
+      do iCv=1,mpg%nCv
+        angle(iCv)=(atan2(geo%cvY(iCvRef)-yc,geo%cvX(iCvRef)-xc)-
+     &              atan2(geo%cvY(iCv)-yc,geo%cvX(iCv)-xc))*180.0_R8/pi
+      enddo
+
+*   ..cells from elm_ix_begin clockwise to elm_ix_end
+      w=elm_ix_end-elm_ix_begin
+      call xertst(w.ge.360.0_R8.or.modulo(w,360.0_R8).gt.0.0_R8,
+     & 'ELM_IX_BEGIN and ELM_IX_END must be different angles')
+      if (w.lt.360.0_R8) elm_cells=
+     & modulo(angle-elm_ix_begin,360.0_R8).le.modulo(w,360.0_R8)
+
+*   ..reference cell: the one of the innermost flux tube closest to
+*     elm_ixref
+      next=abs(modulo(angle-elm_ixref+180.0_R8,360.0_R8)-180.0_R8)
+      do i=i1,i2
+        if (next(mpg%ftCv(i)).lt.next(iCvRef)) iCvRef=mpg%ftCv(i)
+      enddo
       call poloidal_angle(mpg,geo,iFt,iCvRef,cvInn,theta)
       do i=mpg%ftCvP(iFt,1),mpg%ftCvP(iFt,1)+mpg%ftCvP(iFt,2)-1
         iCv=mpg%ftCv(i)
@@ -1193,12 +1212,18 @@ c                 private-flux/divertor classification.
         enddo
       enddo
 
-*   ..guard cells off the flux surfaces take the value of their
-*     neighbour
+*   ..grids without marked divertor and private flux regions: only the
+*     cells facing the core
+      if (mpg%hasTopologicalData .and.
+     &    (mpg%geometryID.lt.3.or.mpg%geometryID.gt.7))
+     & elm_cells=elm_cells.and.elm_shape.ge.0.0_R8
+
+*   ..guard cells take the values of their neighbour
       do iCv=mpg%nCi+1,mpg%nCv
         iFc=mpg%cvFc(mpg%cvFcP(iCv,1))
-        if (elm_shape(iCv).lt.0.0_R8) elm_shape(iCv)=
-     &   elm_shape(min(mpg%fcCv(iFc,1),mpg%fcCv(iFc,2)))
+        iCn=min(mpg%fcCv(iFc,1),mpg%fcCv(iFc,2))
+        if (elm_shape(iCv).lt.0.0_R8) elm_shape(iCv)=elm_shape(iCn)
+        elm_cells(iCv)=elm_cells(iCn)
       enddo
 
       return
@@ -1229,9 +1254,9 @@ c*** Clear data to forget previous profiles
       elm_time_recovery=0.0_R8
       elm_time_end=0.0_R8
       elm_time_period=0.0_R8
-      elm_ix_begin=-2
-      elm_ix_end=-2
-      elm_ixref=-2
+      elm_ix_begin=-180.0_R8
+      elm_ix_end=180.0_R8
+      elm_ixref=0.0_R8
       elm_crash_factor=1.0e-10_R8
       elm_recovery_factor=1.0e-10_R8
       elm_ballooning_exp=0.0_R8
