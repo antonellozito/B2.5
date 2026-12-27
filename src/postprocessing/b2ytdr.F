@@ -633,8 +633,11 @@ c 2002-09-11: logic revised
      1   transport_ip_filename, transport_ip_time_mod,
      2   transport_ip_time_switch, scaling_ix_begin, scaling_ix_end,
      3   scaling_strength, region_flags, no_pflux, poloidal_scaling,
-     4   scaling_width, elm_time_begin, elm_time_end, elm_time_period,
-     5   elm_ix_begin, elm_ix_end, no_div
+     4   scaling_width, elm_time_begin, elm_time_plateau,
+     5   elm_time_recovery, elm_time_end, elm_time_period,
+     6   elm_ix_begin, elm_ix_end, elm_ixref, elm_crash_factor,
+     7   elm_recovery_factor, elm_ballooning_exp,
+     8   elm_dynamics_multiple, no_div
       namelist /atomic_physics_rescale/
      1 rescale_sa, rescale_ra, rescale_qa, rescale_cx,
      3 rescale_rd, rescale_br
@@ -2785,11 +2788,18 @@ c 2002-09-11: logic revised
           scaling_width=0.0_R8
           scaling_ix_begin=-2
           scaling_ix_end=-2
+          elm_dynamics_multiple=.false.
           elm_time_begin=0.0_R8
+          elm_time_plateau=0.0_R8
+          elm_time_recovery=0.0_R8
           elm_time_end=0.0_R8
           elm_time_period=0.0_R8
-          elm_ix_begin=-2
-          elm_ix_end=-2
+          elm_crash_factor=1.0e-10_R8
+          elm_recovery_factor=1.0e-10_R8
+          elm_ballooning_exp=0.0_R8
+          elm_ix_begin=-180.0_R8
+          elm_ix_end=180.0_R8
+          elm_ixref=0.0_R8
           transport_filename='b2.transport.inputfile'
           transport_time_mod=0.0_R8
           transport_time_switch=0.0_R8
@@ -2990,24 +3000,32 @@ cxpb We must ensure we have not already listed this additional species
           if (maxval(scaling_width(1:nscale)).gt.0.0_R8)
      >       write(99,hlp_frm)
      .       'SCALING_WIDTH=',scaling_width(1:nscale)
-          if (elm_time_begin.ne.0.0_R8) write(99,'(1x,a,1p,g10.3,a)')
-     .     'ELM_TIME_BEGIN=',elm_time_begin,','
-          if (elm_time_end.ne.0.0_R8) write(99,'(1x,a,1p,g10.3,a)')
-     .     'ELM_TIME_END=',elm_time_end,','
+          if (elm_dynamics_multiple) write(99,'(1x,a)')
+     .     'ELM_DYNAMICS_MULTIPLE=T,'
+          write(hlp_frm,'(a,i2,a)')
+     &     '(1x,a,1p,',nkind_coeff,'(1x,g10.3,'',''))'
+          if (any(elm_time_begin.ne.0.0_R8)) write(99,hlp_frm)
+     .     'ELM_TIME_BEGIN=',elm_time_begin
+          if (any(elm_time_plateau.ne.0.0_R8)) write(99,hlp_frm)
+     .     'ELM_TIME_PLATEAU=',elm_time_plateau
+          if (any(elm_time_recovery.ne.0.0_R8)) write(99,hlp_frm)
+     .     'ELM_TIME_RECOVERY=',elm_time_recovery
+          if (any(elm_time_end.ne.0.0_R8)) write(99,hlp_frm)
+     .     'ELM_TIME_END=',elm_time_end
+          if (any(elm_crash_factor.ne.1.0e-10_R8)) write(99,hlp_frm)
+     .     'ELM_CRASH_FACTOR=',elm_crash_factor
+          if (any(elm_recovery_factor.ne.1.0e-10_R8)) write(99,hlp_frm)
+     .     'ELM_RECOVERY_FACTOR=',elm_recovery_factor
+          if (any(elm_ballooning_exp.ne.0.0_R8)) write(99,hlp_frm)
+     .     'ELM_BALLOONING_EXP=',elm_ballooning_exp
           if (elm_time_period.ne.0.0_R8) write(99,'(1x,a,1p,g10.3,a)')
      .     'ELM_TIME_PERIOD=',elm_time_period,','
-          if (elm_ix_begin.ne.-2) then
-            elm_ix_begin = conformal_convert(non_commensurate,1,
-     .       elm_ix_begin,jsep,nx,ny,nx1,ny1,1)
-            write(99,'(1x,a,i4,a)')
-     .       'ELM_IX_BEGIN=',elm_ix_begin,','
-          endif
-          if (elm_ix_end.ne.-2) then
-            elm_ix_end = conformal_convert(non_commensurate,1,
-     .       elm_ix_end,jsep,nx,ny,nx1,ny1,3)
-            write(99,'(1x,a,i4,a)')
-     .       'ELM_IX_END=',elm_ix_end,','
-          endif
+          if (elm_ix_begin.ne.-180.0_R8) write(99,'(1x,a,1p,g12.5,a)')
+     .     'ELM_IX_BEGIN=',elm_ix_begin,','
+          if (elm_ix_end.ne.180.0_R8) write(99,'(1x,a,1p,g12.5,a)')
+     .     'ELM_IX_END=',elm_ix_end,','
+          if (elm_ixref.ne.0.0_R8) write(99,'(1x,a,1p,g12.5,a)')
+     .     'ELM_IXREF=',elm_ixref,','
           write(99,'(a1)') '/'
           close(99)
         end if

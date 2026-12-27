@@ -8600,7 +8600,7 @@
 				<default>.false.</default>
 				<type>logical</type>
 				<description>
-					If .true., transport coefficients profiles are not implemented in the private flux regions.
+					If .true., transport coefficients profiles are not implemented in the private flux regions. The ELM profiles are never applied there, for any value of NO_PFLUX.
 				</description>
 			</switch>
 			<switch>
@@ -8608,7 +8608,7 @@
 				<default>.false.</default>
 				<type>logical</type>
 				<description>
-					If .true., transport coefficients profiles are not implemented in the divertor regions.
+					If .true., transport coefficients profiles are not implemented in the divertor regions. The ELM profiles are never applied there, for any value of NO_DIV.
 				</description>
 			</switch>
 			<switch>
@@ -8652,44 +8652,130 @@
 				</description>
 			</switch>
 			<switch>
-				<name>ELM_TIME_BEGIN</name>
+				<name>ELM_TIME_PERIOD</name>
 				<default>0.0</default>
 				<type>real</type>
 				<description>
-					Time (in seconds) modulo ELM_TIME_PERIOD at which the ELM phase begins and the ELM data must be used.
+					Indicates the real period (in seconds) of simulated ELMs. If zero, no ELM profiles are used.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_DYNAMICS_MULTIPLE</name>
+				<default>.false.</default>
+				<type>logical</type>
+				<description>
+					If .true., different dynamics for the ELM phases to each of the 9 types of transport coefficients.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_TIME_BEGIN</name>
+				<default>0.0</default>
+				<type>real array of size 9</type>
+				<description>
+					Times (in seconds) modulo ELM_TIME_PERIOD at which the overall ELM phase begins (i.e. the transport coefficients
+					start to ramp up from the TDATA(2,ir,ik,is) values to the TDATA(3,ir,ik,is) values).
+					If ELM_DYNAMICS_MULTIPLE is .false. then the first value is applied to all the 9 types of transport coefficients.
+					If ELM_DYNAMICS_MULTIPLE is .true. then different values are applied to the 9 types of transport coefficients.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_TIME_PLATEAU</name>
+				<default>0.0</default>
+				<type>real array of size 9</type>
+				<description>
+					Times (in seconds) modulo ELM_TIME_PERIOD at which the ELM phase reaches its plateau (i.e. the transport coefficients
+					start keeping constant values equal to the TDATA(3,ir,ik,is)).
+					If ELM_DYNAMICS_MULTIPLE is .false. then the first value is applied to all the 9 types of transport coefficients.
+					If ELM_DYNAMICS_MULTIPLE is .true. then different values are applied to the 9 types of transport coefficients.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_TIME_RECOVERY</name>
+				<default>0.0</default>
+				<type>real array of size 9</type>
+				<description>
+					Times (in seconds) modulo ELM_TIME_PERIOD at which the ELM plateau phase ends (i.e. the transport coefficients
+					start to ramp down from the TDATA(3,ir,ik,is) values to the TDATA(2,ir,ik,is) values).
+					If ELM_DYNAMICS_MULTIPLE is .false. then the first value is applied to all the 9 types of transport coefficients.
+					If ELM_DYNAMICS_MULTIPLE is .true. then different values are applied to the 9 types of transport coefficients.
 				</description>
 			</switch>
 			<switch>
 				<name>ELM_TIME_END</name>
 				<default>0.0</default>
-				<type>real</type>
+				<type>real array of size 9</type>
 				<description>
-					Time (in seconds) modulo ELM_TIME_PERIOD at which the ELM phase ends and the ELM data is no longer used.
+					Times (in seconds) modulo ELM_TIME_PERIOD at which the overall ELM phase ends (i.e. the transport coefficients
+					start again keeping constant values equal to the TDATA(2,ir,ik,is)).
+					If ELM_DYNAMICS_MULTIPLE is .false. then the first value is applied to all the 9 types of transport coefficients.
+					If ELM_DYNAMICS_MULTIPLE is .true. then different values are applied to the 9 types of transport coefficients.
 				</description>
 			</switch>
 			<switch>
-				<name>ELM_TIME_PERIOD</name>
+				<name>ELM_CRASH_FACTOR</name>
+				<default>1.0E-10</default>
+				<type>real array of size 9</type>
+				<description>
+					Factor describing the logarithmic increase of the transport coefficients from the TDATA(2,ir,ik,is) values
+					to the TDATA(3,ir,ik,is) values during the ELM crash phase. By default (very low values) the increase is linear in time.
+					For higher values, the increase is faster at the beginning and slower towards the end of the crash phase.
+					If ELM_DYNAMICS_MULTIPLE is .false. then the first value is applied to all the 9 types of transport coefficients.
+					If ELM_DYNAMICS_MULTIPLE is .true. then different values are applied to the 9 types of transport coefficients.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_RECOVERY_FACTOR</name>
+				<default>1.0E-10</default>
+				<type>real array of size 9</type>
+				<description>
+					Factor describing the exponential decrease of the transport coefficients from the TDATA(3,ir,ik,is) values
+					to the TDATA(2,ir,ik,is) values during the ELM recovery phase. By default (very low values) the decrease is linear in time.
+					For higher values, the decrease is faster at the beginning and slower towards the end of the recovery phase.
+					If ELM_DYNAMICS_MULTIPLE is .false. then the first value is applied to all the 9 types of transport coefficients.
+					If ELM_DYNAMICS_MULTIPLE is .true. then different values are applied to the 9 types of transport coefficients.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_BALLOONING_EXP</name>
+				<default>0.0</default>
+				<type>real array of size 9</type>
+				<description>
+					Exponent of a ballooning-type cosine distribution describing a poloidal dependence of the ELM profiles, with
+					peaking at the poloidal angle ELM_IXREF to the TDATA(3,ir,ik,is) values.
+					Higher values mean stronger peaking. If equal to 0.0, then the ELM profiles are poloidally constant, in the region
+					limited by ELM_IX_BEGIN and ELM_IX_END, and given by the TDATA(3,ir,ik,is) values.
+					One value for each of the 9 types of transport coefficients, whatever the value of ELM_DYNAMICS_MULTIPLE.
+					The poloidal dependence follows the generalized poloidal angle on the innermost closed flux tube, and is the same on all flux surfaces.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_IXREF</name>
 				<default>0.0</default>
 				<type>real</type>
 				<description>
-					Indicates the real frequency of simulated ELMs. See above for usage.
-					If zero, no ELM profiles are used.
+					Poloidal angle (in degrees, defined as for ELM_IX_BEGIN) of the location where the ELM profiles peak to the TDATA(3,ir,ik,is) values, according to a
+					ballooning-type cosine distribution with exponent ELM_BALLOONING_EXP.
+					By default (0.0), the outer midplane is used. The cell of the innermost closed flux tube closest to this angle is taken.
 				</description>
 			</switch>
 			<switch>
 				<name>ELM_IX_BEGIN</name>
-				<default>-2</default>
-				<type>integer</type>
+				<default>-180.0</default>
+				<type>real</type>
 				<description>
-					Poloidal position at which the ELM profile starts to be applied.
+					Poloidal angle (in degrees) at which the ELM profiles start to be applied. The region where they are applied extends in clockwise direction from ELM_IX_BEGIN to ELM_IX_END: on each flux tube, from the first to the last cell with its centre between the two angles.
+					By default (from -180.0 to 180.0) this region is not limited poloidally. In any case the ELM profiles are never applied in the divertor and private flux regions, for any values of NO_DIV and NO_PFLUX.
+					The poloidal angle is the geometrical one in the (R,Z) plane, around the centre of the innermost closed flux tube of the grid (halfway between its smallest and largest R, and halfway between its smallest and largest Z; its coordinates are written to the output of the run).
+					It is 0 at the outer midplane (at the cell of the innermost closed flux tube cut by the RZOMP segment of b2.user.parameters) and positive in clockwise direction, with R to the right and Z upwards: about 90 below the core, about 180 or -180 at the inner midplane, about -90 above the core.
+					The angles are valid for any grid. They need closed flux surfaces.
 				</description>
 			</switch>
 			<switch>
 				<name>ELM_IX_END</name>
-				<default>-2</default>
-				<type>integer</type>
+				<default>180.0</default>
+				<type>real</type>
 				<description>
-					Poloidal position at which the ELM profile ends being applied.
+					Poloidal angle (in degrees) at which the ELM profiles end being applied. See ELM_IX_BEGIN.
 				</description>
 			</switch>
 		</category>
