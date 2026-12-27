@@ -8,7 +8,9 @@
      .          read_geometry, write_geometry,
      .          init_geometry, init_walls_and_targets,
      .          calc_conn, check_geometry,
-     .          divide_by_area, split_face_flux, pitch
+     .          divide_by_area, split_face_flux, pitch,
+     .          closed_tubes, poloidal_length, surface_lengths,
+     .          poloidal_angle
 
       type, public :: geometry
 
@@ -2439,6 +2441,190 @@ csc   than previous face, then identify next vertex
 
       return
       end subroutine follow_flux_surface
+
+***********************************************************************
+
+      subroutine closed_tubes( mpg, gm, nClo, cloFt, cvInn, cvOut )
+      use b2us_map
+      implicit none
+      type(mapping), intent(in) :: mpg
+      type(geometry), intent(in) :: gm
+      integer, intent(out) :: nClo, cloFt(mpg%nFt)
+      integer, intent(out) :: cvInn(mpg%nCv), cvOut(mpg%nCv)
+      integer iCv, iCn, iFc, iFt, iFs, iFtn, iFsn, i, j
+      real(kind=R8) :: rmax, rmin
+      logical closed(mpg%nFt)
+
+*   This routine lists the closed flux tubes, from the core boundary
+*   outwards:
+*     nClo  - number of closed flux tubes
+*     cloFt - (1:nClo) their indices
+*     cvInn - neighbour of each of their cells across the inner flux
+*             surface (guard cells for the innermost one), 0 if none
+*     cvOut - the same across the outer flux surface
+      nClo = 0
+      cloFt = 0
+      cvInn = 0
+      cvOut = 0
+      do iFt = 1, mpg%nFt
+        closed(iFt) = mpg%ftCvP(iFt,2).gt.0
+        do i = mpg%ftCvP(iFt,1), mpg%ftCvP(iFt,1)+mpg%ftCvP(iFt,2)-1
+          if (.not.mpg%cvOnClosedSurface(mpg%ftCv(i)))
+     &      closed(iFt) = .false.
+        end do
+      end do
+
+*   ..the innermost flux tube is the one at the core boundary (the
+*     smallest one, if there are guard cells also on the outer side)
+      iFt = 0
+      iFs = 0
+      rmin = huge(rmin)
+      do iCv = mpg%nCi+1, mpg%nCv
+        iFc = mpg%cvFc(mpg%cvFcP(iCv,1))
+        if (mpg%fcFs(iFc).eq.0) cycle
+        iCn = mpg%fcCv(iFc,1)
+        if (iCn.eq.iCv) iCn = mpg%fcCv(iFc,2)
+        if (iCn.gt.mpg%nCi) cycle
+        if (mpg%cvFt(iCn).eq.0) cycle
+        if (.not.closed(mpg%cvFt(iCn))) cycle
+        iFtn = mpg%cvFt(iCn)
+        rmax = maxval(gm%cvX(mpg%ftCv(mpg%ftCvP(iFtn,1):
+     &                       mpg%ftCvP(iFtn,1)+mpg%ftCvP(iFtn,2)-1)))
+        if (rmax.lt.rmin) then
+          rmin = rmax
+          iFt = iFtn
+          iFs = mpg%fcFs(iFc)
+        end if
+      end do
+
+*   ..step from each flux tube to the next one
+      do while (iFt.ne.0 .and. nClo.lt.mpg%nFt)
+        nClo = nClo + 1
+        cloFt(nClo) = iFt
+        iFtn = 0
+        iFsn = 0
+        do i = mpg%ftCvP(iFt,1), mpg%ftCvP(iFt,1)+mpg%ftCvP(iFt,2)-1
+          iCv = mpg%ftCv(i)
+          do j = mpg%cvFcP(iCv,1), mpg%cvFcP(iCv,1)+mpg%cvFcP(iCv,2)-1
+            iFc = mpg%cvFc(j)
+            if (mpg%fcFs(iFc).eq.0) cycle
+            iCn = mpg%fcCv(iFc,1)
+            if (iCn.eq.iCv) iCn = mpg%fcCv(iFc,2)
+            if (mpg%fcFs(iFc).eq.iFs) then
+              cvInn(iCv) = iCn
+            else
+              cvOut(iCv) = iCn
+              iFsn = mpg%fcFs(iFc)
+              if (iCn.le.mpg%nCi) iFtn = mpg%cvFt(iCn)
+            end if
+          end do
+        end do
+        if (iFtn.ne.0) then
+          if (.not.closed(iFtn)) iFtn = 0
+        end if
+        iFt = iFtn
+        iFs = iFsn
+      end do
+
+      return
+      end subroutine closed_tubes
+
+***********************************************************************
+
+      function poloidal_length( mpg, gm, iCv )
+      use b2us_map
+      implicit none
+      type(mapping), intent(in) :: mpg
+      type(geometry), intent(in) :: gm
+      integer, intent(in) :: iCv
+      real(kind=R8) :: poloidal_length
+      integer iFc
+
+*   Poloidal length of a cell. The guard cells of non-classical grids
+*   take it from their area and their radial width.
+      if (iCv.le.mpg%nCi .or. mpg%isClassicalGrid.eq.1) then
+        poloidal_length = gm%cvHx(iCv)
+      else
+        iFc = mpg%cvFc(mpg%cvFcP(iCv,1))
+        if (mpg%fcCv(iFc,1).eq.iCv) then
+          poloidal_length = gm%cvSz(iCv)/(2.0_R8*gm%fcHc(iFc,1))
+        else
+          poloidal_length = gm%cvSz(iCv)/(2.0_R8*gm%fcHc(iFc,2))
+        end if
+      end if
+
+      return
+      end function poloidal_length
+
+***********************************************************************
+
+      subroutine surface_lengths( mpg, gm, iFt, cvNb, hxs )
+      use b2us_map
+      implicit none
+      type(mapping), intent(in) :: mpg
+      type(geometry), intent(in) :: gm
+      integer, intent(in) :: iFt, cvNb(mpg%nCv)
+      real(kind=R8), intent(out) :: hxs(mpg%ftCvP(iFt,2))
+      real(kind=R8) :: hxf(mpg%ftCvP(iFt,2))
+      integer iCv, iCn, i, n
+
+*   Poloidal lengths of the cells of the closed flux tube iFt, along
+*   its flux surface shared with the neighbours cvNb, smoothed over
+*   adjacent cells
+      n = mpg%ftCvP(iFt,2)
+      do i = 1, n
+        iCv = mpg%ftCv(mpg%ftCvP(iFt,1)+i-1)
+        iCn = cvNb(iCv)
+        hxf(i) = poloidal_length(mpg,gm,iCv)
+        if (iCn.ne.0) hxf(i) = (gm%cvVol(iCv)*
+     &   poloidal_length(mpg,gm,iCn) + gm%cvVol(iCn)*hxf(i))/
+     &   (gm%cvVol(iCn)+gm%cvVol(iCv))
+      end do
+      do i = 1, n
+        hxs(i) = 0.5_R8*((hxf(modulo(i-2,n)+1)+hxf(modulo(i,n)+1))/
+     &                   2.0_R8+hxf(i))
+      end do
+
+      return
+      end subroutine surface_lengths
+
+***********************************************************************
+
+      subroutine poloidal_angle( mpg, gm, iFt, iCvRef, cvNb, theta )
+      use b2us_map
+      use b2mod_constants
+     & , only : pi
+      implicit none
+      type(mapping), intent(in) :: mpg
+      type(geometry), intent(in) :: gm
+      integer, intent(in) :: iFt, iCvRef, cvNb(mpg%nCv)
+      real(kind=R8), intent(inout) :: theta(mpg%nCv)
+      real(kind=R8) :: hxs(mpg%ftCvP(iFt,2)), thet
+      integer iCv, i, iref, k, n
+
+*   Generalized poloidal angle of the cells of the closed flux tube
+*   iFt, equal to 2*pi in the cell iCvRef
+      call surface_lengths(mpg,gm,iFt,cvNb,hxs)
+      n = mpg%ftCvP(iFt,2)
+      iref = 1
+      do i = 1, n
+        if (mpg%ftCv(mpg%ftCvP(iFt,1)+i-1).eq.iCvRef) iref = i
+      end do
+      thet = 0.0_R8
+      do k = 0, n-1
+        i = modulo(iref-1-k,n)+1
+        iCv = mpg%ftCv(mpg%ftCvP(iFt,1)+i-1)
+        theta(iCv) = thet
+        thet = thet + hxs(i)*gm%cvBb(iCv,3)/gm%cvBb(iCv,0)
+      end do
+      theta(mpg%ftCv(mpg%ftCvP(iFt,1)+iref-1)) = thet
+      do i = 1, n
+        iCv = mpg%ftCv(mpg%ftCvP(iFt,1)+i-1)
+        theta(iCv) = 2.0_R8*pi*theta(iCv)/thet
+      end do
+
+      return
+      end subroutine poloidal_angle
 
 ***********************************************************************
 
