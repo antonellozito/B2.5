@@ -3681,7 +3681,7 @@
 				<default>0.0</default>
 				<type>real</type>
 				<description>
-					Anomalous velocity in parallel momentum balance equation.
+					Anomalous velocity in parallel momentum balance equation, positive outwards from the core.
 				</description>
 			</switch>
 			<switchgroup>
@@ -8546,8 +8546,8 @@
 					KIND_COEFF=2 means pressure-driven particle diffusivity for species (is)
 					KIND_COEFF=3 means ion heat diffusivity for species (is)
 					KIND_COEFF=4 means electron heat diffusivity
-					KIND_COEFF=5 means poloidal pinch velocity for species (is)
-					KIND_COEFF=6 means radial pinch velocity for species (is)
+					KIND_COEFF=5 means poloidal pinch velocity for species (is), positive in clockwise direction
+					KIND_COEFF=6 means radial pinch velocity for species (is), positive outwards from the core
 					KIND_COEFF=7 means viscosity for species (is)
 					KIND_COEFF=8 means field-driven radial current conductivity
 					KIND_COEFF=9 means temperature-driven radial current conductivity
@@ -9119,6 +9119,7 @@
 				<type>real array of size (0:NS-1)</type>
 				<description>
 					Parameter for the anomalous radial pinch velocity for species (is).
+					A positive velocity is directed outwards from the core, for any direction of the magnetic field. On grids without closed flux surfaces, it is directed as the vector product of the toroidal and the poloidal field.
 				</description>
 			</switch>
 			<switch>
