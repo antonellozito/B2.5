@@ -36,13 +36,20 @@
       character*256, save :: transport_ip_filename
       real (kind=R8), save :: transport_ip_time_mod
       real (kind=R8), save :: transport_ip_time_switch
-      real (kind=R8), save :: elm_time_begin, elm_time_end
+      real (kind=R8), save :: elm_time_begin(nkind_coeff),
+     1 elm_time_plateau(nkind_coeff), elm_time_recovery(nkind_coeff),
+     2 elm_time_end(nkind_coeff), elm_crash_factor(nkind_coeff),
+     3 elm_recovery_factor(nkind_coeff), elm_ballooning_exp(nkind_coeff)
       real (kind=R8), save :: elm_time_period
+      logical, save :: elm_dynamics_multiple
       real(kind=R8) :: scaling_width(nscale), scaling_strength(nscale)
       logical, save :: region_flags(CVREGMAX,nkind_coeff), no_pflux,
      1 poloidal_scaling(nscale), no_div
       integer, save :: scaling_ix_begin(nscale), scaling_ix_end(nscale)
-      integer, save :: elm_ix_begin, elm_ix_end
+      integer, save :: elm_ix_begin, elm_ix_end, elm_ixref
+!     poloidal shape of the ELM profiles and cells where they apply
+      real (kind=R8), allocatable, save :: elm_shape(:)
+      logical, allocatable, save :: elm_cells(:)
       integer, save :: tr_ip_elm_count
       logical, save :: tr_ip_new_files
       real(kind=R8), save :: sources_time_mod,sources_time_switch
@@ -54,8 +61,11 @@
      1   transport_ip_filename, transport_ip_time_mod,
      2   transport_ip_time_switch, scaling_ix_begin, scaling_ix_end,
      3   scaling_strength, region_flags, no_pflux, poloidal_scaling,
-     4   scaling_width, elm_time_begin, elm_time_end, elm_time_period,
-     5   elm_ix_begin, elm_ix_end, no_div
+     4   scaling_width, elm_time_begin, elm_time_plateau,
+     5   elm_time_recovery, elm_time_end, elm_time_period,
+     6   elm_ix_begin, elm_ix_end, elm_ixref, elm_crash_factor,
+     7   elm_recovery_factor, elm_ballooning_exp,
+     8   elm_dynamics_multiple, no_div
 
       data transport_ip_filename/'b2.transport.inputfile'/,
      1 transport_ip_time_mod/0.0_R8/,transport_ip_time_switch/0.0_R8/
@@ -104,6 +114,7 @@
         deallocate(addspec)
       endif
 #endif
+      if (allocated(elm_shape)) deallocate(elm_shape, elm_cells)
 
       return
       end subroutine dealloc_input_profile
@@ -550,12 +561,12 @@ cdjm Jan2017 Keep linearised sources for balance
      &      kind_coeff,kind_data,ic
       real(kind=R8), allocatable, dimension(:) :: f,r,pr,pf,d,
      &    pelm,felm,delm,prof
-      real (kind=R8) :: poloidal_scale_factor
-      logical, save :: elm_region, elm_data
+      real (kind=R8) :: poloidal_scale_factor, elm_scale
+      real (kind=R8) :: elm_frac(nkind_coeff)
+      logical, save :: elm_data
 #ifdef WG_TODO
       integer :: isc
       integer :: ixwidth(nscale), ixmean(nscale)
-      logical, save :: elm_time
 #endif
       character*26 hlp_frm
       logical catch_up, lpflux, ldiv
@@ -568,7 +579,6 @@ cdjm Jan2017 Keep linearised sources for balance
         tr_ip_new_files = .true.
 !  read the profile data
         if(transport_ip_time_mod.gt.0.0_R8) then
-          call xerrab('ELM transport inputifile not coded yet for WG')
           tr_ip_elm_count=int(tim/transport_ip_time_mod)
         else
           tr_ip_elm_count=0
@@ -641,16 +651,15 @@ cdjm Jan2017 Keep linearised sources for balance
      >   scaling_width(isc) = 0.5_R8*
      .      sqrt((ixwidth(isc)+1.0_R8)*(ixwidth(isc)-1.0_R8)/3.0_R8)
       enddo
-      if (elm_time_period.gt.0.) then
-        elm_time=mod(tim,elm_time_period).ge.elm_time_begin.and.
-     &           mod(tim,elm_time_period).le.elm_time_end
-      else
-        elm_time=.false.
-      endif
-      elm_data = maxval(tdata(3,:,:,:)).gt.0.0_R8
-#else
-      elm_data = .false.
 #endif
+      elm_data = maxval(tdata(3,:,:,:)).gt.0.0_R8
+      elm_frac = 0.0_R8
+      if (elm_data) then
+        if (tr_ip_new_files) call set_elm_shape(mpg,geo)
+        do kind_coeff=1,nkind_coeff
+          elm_frac(kind_coeff)=elm_fraction(kind_coeff)
+        enddo
+      endif
 !        write (*,*) 'vor loop'
       iloop=0
       do kind_coeff=1,nkind_coeff
@@ -753,7 +762,6 @@ c                   private-flux/divertor classification.
                     call is_divertor_cell(mpg, iCv, ldiv)
                   end if
                   poloidal_scale_factor = 1.0_R8
-                  elm_region = .false.
 #ifdef WG_TODO
                   do isc=1,nscale
                     if (poloidal_scaling(isc) .and.
@@ -766,18 +774,20 @@ c                   private-flux/divertor classification.
      &                       (2.0_R8*scaling_width(isc)**2)))
                     endif
                   enddo
-                  elm_region=elm_time.and.elm_data.and.
-     &                     ix.ge.elm_ix_begin.and.ix.le.elm_ix_end
 #endif
                   if(.not.
      1             (.not.region_flags(iir,kind_coeff).or.
      1             (lpflux.and.no_pflux).or.
      1             (ldiv.and.no_div))) then
 
-                    if (elm_region) then
-                      prof(1:nomp)=pelm(1:nomp)
-                    else
-                      prof(1:nomp)=pf(1:nomp)
+                    prof(1:nomp)=pf(1:nomp)
+                    if (elm_frac(kind_coeff).gt.0.0_R8) then
+                      elm_scale=elm_ballooning(iCv,kind_coeff)
+                      prof(1:nomp)=pf(1:nomp)*(1.0_R8-elm_scale)+
+     &                 pelm(1:nomp)*elm_scale
+                      if (elm_frac(kind_coeff).lt.1.0_R8)
+     &                 prof(1:nomp)=pf(1:nomp)+elm_frac(kind_coeff)*
+     &                  (prof(1:nomp)-pf(1:nomp))
                     endif
 
                     if (kind_coeff.eq.1) then
@@ -859,7 +869,6 @@ c                 private-flux/divertor classification.
                   call is_divertor_cell(mpg, iCn, ldiv)
                 end if
                 poloidal_scale_factor = 1.0_R8
-                elm_region=.false.
 #ifdef WG_TODO
                 do isc=1,nscale
                   if (poloidal_scaling(isc) .and.
@@ -872,18 +881,20 @@ c                 private-flux/divertor classification.
      $                   (2.0_R8*scaling_width(isc)**2)))
                   endif
                 enddo
-                elm_region=elm_time.and.elm_data.and.
-     &                     ix.ge.elm_ix_begin.and.ix.le.elm_ix_end
 #endif
                 if(.not.
      1            (.not.region_flags(iir,kind_coeff).or.
      1            (lpflux.and.no_pflux).or.
      1            (ldiv.and.no_div))) then
 
-                  if (elm_region) then
-                    prof(1:nomp)=pelm(1:nomp)
-                  else
-                    prof(1:nomp)=pf(1:nomp)
+                  prof(1:nomp)=pf(1:nomp)
+                  if (elm_frac(kind_coeff).gt.0.0_R8) then
+                    elm_scale=elm_ballooning(iCv,kind_coeff)
+                    prof(1:nomp)=pf(1:nomp)*(1.0_R8-elm_scale)+
+     &               pelm(1:nomp)*elm_scale
+                    if (elm_frac(kind_coeff).lt.1.0_R8)
+     &               prof(1:nomp)=pf(1:nomp)+elm_frac(kind_coeff)*
+     &                (prof(1:nomp)-pf(1:nomp))
                   endif
 
                   if (kind_coeff.eq.1) then
@@ -1025,6 +1036,176 @@ c                 private-flux/divertor classification.
 
 *-----------------------------------------------------------------------
 
+      function elm_fraction(kind_coeff)
+      implicit none
+      integer, intent(in) :: kind_coeff
+      real (kind=R8) :: elm_fraction
+      real (kind=R8) :: t
+      integer :: i
+
+*   Fraction of the way from the inter-ELM to the ELM profiles reached
+*   by the coefficients of type kind_coeff at the present time
+      elm_fraction=0.0_R8
+      if (elm_time_period.le.0.0_R8) return
+      i=1
+      if (elm_dynamics_multiple) i=kind_coeff
+      t=mod(tim,elm_time_period)
+      if (elm_time_plateau(i).gt.0.0_R8 .and.
+     &    elm_time_recovery(i).gt.0.0_R8) then
+        if (elm_time_begin(i).ne.elm_time_plateau(i) .and.
+     &      t.ge.elm_time_begin(i) .and. t.le.elm_time_plateau(i)) then
+          elm_fraction=log(1.0_R8+elm_crash_factor(i)*
+     &     ((t-elm_time_begin(i))/
+     &     (elm_time_plateau(i)-elm_time_begin(i))))/
+     &     log(1.0_R8+elm_crash_factor(i))
+        elseif (t.ge.elm_time_plateau(i) .and.
+     &          t.le.elm_time_recovery(i)) then
+          elm_fraction=1.0_R8
+        elseif (elm_time_recovery(i).ne.elm_time_end(i) .and.
+     &      t.ge.elm_time_recovery(i) .and. t.le.elm_time_end(i)) then
+          elm_fraction=(exp(-elm_recovery_factor(i)*
+     &     ((t-elm_time_recovery(i))/
+     &     (elm_time_end(i)-elm_time_recovery(i))))-
+     &     exp(-elm_recovery_factor(i)))/
+     &     (1.0_R8-exp(-elm_recovery_factor(i)))
+        endif
+      elseif (t.ge.elm_time_begin(i) .and. t.le.elm_time_end(i)) then
+        elm_fraction=1.0_R8
+      endif
+
+      return
+      end function elm_fraction
+
+*-----------------------------------------------------------------------
+
+      function elm_ballooning(iCv,kind_coeff)
+      implicit none
+      integer, intent(in) :: iCv, kind_coeff
+      real (kind=R8) :: elm_ballooning
+
+*   Poloidal scaling factor of the ELM profiles in the cell iCv
+      elm_ballooning=0.0_R8
+      if (.not.elm_cells(iCv)) return
+      if (elm_ballooning_exp(kind_coeff).eq.0.0_R8) then
+        elm_ballooning=1.0_R8
+      elseif (elm_shape(iCv).ge.0.0_R8) then
+        elm_ballooning=elm_shape(iCv)**elm_ballooning_exp(kind_coeff)
+      endif
+      if (elm_ballooning.lt.1.0e-10_R8) elm_ballooning=0.0_R8
+
+      return
+      end function elm_ballooning
+
+*-----------------------------------------------------------------------
+
+      subroutine set_elm_shape(mpg,geo)
+      use b2mod_constants
+     & , only : pi
+      implicit none
+      type(mapping), intent(in) :: mpg
+      type(geometry), intent(in) :: geo
+      integer :: cloFt(mpg%nFt), cvInn(mpg%nCv), cvOut(mpg%nCv)
+      integer :: nClo, iCv, iCn, iCvRef, iFc, iFt, i, j, k, n, i1, i2,
+     &           ix, iy, nnb
+      real (kind=R8) :: theta(mpg%nCv), next(mpg%nCv), w
+
+*   This routine sets, for the ELM profiles:
+*     elm_shape - cosine of half the generalized poloidal angle, counted
+*                 on the innermost closed flux tube from the reference
+*                 position, and constant across the flux surfaces;
+*                 -1 in the cells not facing the core
+*     elm_cells - cells between elm_ix_begin and elm_ix_end
+      call xertst(mpg%isClassicalGrid.eq.1.or.(elm_ix_begin.eq.-2.and.
+     & elm_ix_end.eq.-2.and.elm_ixref.eq.-2),
+     & 'ELM_IX_BEGIN, ELM_IX_END and ELM_IXREF need a classical grid')
+      if (.not.allocated(elm_shape))
+     & allocate(elm_shape(mpg%nCv), elm_cells(mpg%nCv))
+      elm_cells=.true.
+      if (elm_ix_begin.ne.-2 .or. elm_ix_end.ne.-2) then
+        do iy=-1,mpg%ny
+          do ix=-1,mpg%nx
+            iCv=mpg%imapCv(ix,iy)
+            if (iCv.gt.0) elm_cells(iCv)=
+     &       ix.ge.elm_ix_begin.and.ix.le.elm_ix_end
+          enddo
+        enddo
+      endif
+
+      elm_shape=-1.0_R8
+      call closed_tubes(mpg,geo,nClo,cloFt,cvInn,cvOut)
+      if (nClo.eq.0) return
+      iFt=cloFt(1)
+      if (elm_ixref.ne.-2) then
+        call xertst(elm_ixref.ge.-1.and.elm_ixref.le.mpg%nx,
+     &   'faulty argument ELM_IXREF')
+        iCvRef=mpg%imapCv(elm_ixref,0)
+      else
+        call xertst(ft_omp(iFt).gt.0,
+     &   'innermost flux tube not at the outer midplane')
+        iCvRef=omp(ft_omp(iFt))
+      endif
+      call poloidal_angle(mpg,geo,iFt,iCvRef,cvInn,theta)
+      do i=mpg%ftCvP(iFt,1),mpg%ftCvP(iFt,1)+mpg%ftCvP(iFt,2)-1
+        iCv=mpg%ftCv(i)
+        elm_shape(iCv)=abs(cos((theta(iCv)-2.0_R8*pi)/2.0_R8))
+      enddo
+
+*   ..step outwards across the flux surfaces
+      do
+        next=-1.0_R8
+        do iCv=1,mpg%nCv
+          if (elm_shape(iCv).ge.0.0_R8) cycle
+          w=0.0_R8
+          nnb=0
+          do i=mpg%cvFcP(iCv,1),mpg%cvFcP(iCv,1)+mpg%cvFcP(iCv,2)-1
+            iFc=mpg%cvFc(i)
+            if (mpg%fcFs(iFc).eq.0) cycle
+            iCn=mpg%fcCv(iFc,1)
+            if (iCn.eq.iCv) iCn=mpg%fcCv(iFc,2)
+            if (elm_shape(iCn).lt.0.0_R8) cycle
+            w=w+elm_shape(iCn)
+            nnb=nnb+1
+          enddo
+          if (nnb.gt.0) next(iCv)=w/nnb
+        enddo
+        if (maxval(next).lt.0.0_R8) exit
+        where (next.ge.0.0_R8) elm_shape=next
+*     ..interpolate along the flux tubes in cells without neighbour
+        do iFt=1,mpg%nFt
+          k=mpg%ftCvP(iFt,1)-1
+          n=mpg%ftCvP(iFt,2)
+          do i1=1,n
+            if (elm_shape(mpg%ftCv(k+i1)).lt.0.0_R8) cycle
+            if (elm_shape(mpg%ftCv(k+modulo(i1,n)+1)).ge.0.0_R8) cycle
+            do i2=i1+2,i1+n
+              if (i2.gt.n.and.
+     &            .not.mpg%cvOnClosedSurface(mpg%ftCv(k+i1))) exit
+              j=mpg%ftCv(k+modulo(i2-1,n)+1)
+              if (elm_shape(j).lt.0.0_R8) cycle
+              do i=i1+1,i2-1
+                w=real(i-i1,R8)/real(i2-i1,R8)
+                elm_shape(mpg%ftCv(k+modulo(i-1,n)+1))=(1.0_R8-w)*
+     &           elm_shape(mpg%ftCv(k+i1))+w*elm_shape(j)
+              enddo
+              exit
+            enddo
+          enddo
+        enddo
+      enddo
+
+*   ..guard cells off the flux surfaces take the value of their
+*     neighbour
+      do iCv=mpg%nCi+1,mpg%nCv
+        iFc=mpg%cvFc(mpg%cvFcP(iCv,1))
+        if (elm_shape(iCv).lt.0.0_R8) elm_shape(iCv)=
+     &   elm_shape(min(mpg%fcCv(iFc,1),mpg%fcCv(iFc,2)))
+      enddo
+
+      return
+      end subroutine set_elm_shape
+
+*-----------------------------------------------------------------------
+
       subroutine read_transport_input(filenamet)
       implicit none
       character*256 filenamet
@@ -1042,11 +1223,18 @@ c*** Clear data to forget previous profiles
       scaling_width=0.0_R8
       scaling_ix_begin=-2
       scaling_ix_end=-2
+      elm_dynamics_multiple=.false.
       elm_time_begin=0.0_R8
+      elm_time_plateau=0.0_R8
+      elm_time_recovery=0.0_R8
       elm_time_end=0.0_R8
       elm_time_period=0.0_R8
       elm_ix_begin=-2
       elm_ix_end=-2
+      elm_ixref=-2
+      elm_crash_factor=1.0e-10_R8
+      elm_recovery_factor=1.0e-10_R8
+      elm_ballooning_exp=0.0_R8
       transport_ip_time_mod=0.0_R8
       transport_ip_time_switch=0.0_R8
       call find_file(filenamet,file_ok)

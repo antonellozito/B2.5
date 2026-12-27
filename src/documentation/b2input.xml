@@ -8680,28 +8680,111 @@
 				</description>
 			</switch>
 			<switch>
-				<name>ELM_TIME_BEGIN</name>
+				<name>ELM_TIME_PERIOD</name>
 				<default>0.0</default>
 				<type>real</type>
 				<description>
-					Time (in seconds) modulo ELM_TIME_PERIOD at which the ELM phase begins and the ELM data must be used.
+					Indicates the real period (in seconds) of simulated ELMs. If zero, no ELM profiles are used.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_DYNAMICS_MULTIPLE</name>
+				<default>.false.</default>
+				<type>logical</type>
+				<description>
+					If .true., different dynamics for the ELM phases to each of the 9 types of transport coefficients.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_TIME_BEGIN</name>
+				<default>0.0</default>
+				<type>real array of size 9</type>
+				<description>
+					Times (in seconds) modulo ELM_TIME_PERIOD at which the overall ELM phase begins (i.e. the transport coefficients
+					start to ramp up from the TDATA(2,ir,ik,is) values to the TDATA(3,ir,ik,is) values).
+					If ELM_DYNAMICS_MULTIPLE is .false. then the first value is applied to all the 9 types of transport coefficients.
+					If ELM_DYNAMICS_MULTIPLE is .true. then different values are applied to the 9 types of transport coefficients.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_TIME_PLATEAU</name>
+				<default>0.0</default>
+				<type>real array of size 9</type>
+				<description>
+					Times (in seconds) modulo ELM_TIME_PERIOD at which the ELM phase reaches its plateau (i.e. the transport coefficients
+					start keeping constant values equal to the TDATA(3,ir,ik,is)).
+					If ELM_DYNAMICS_MULTIPLE is .false. then the first value is applied to all the 9 types of transport coefficients.
+					If ELM_DYNAMICS_MULTIPLE is .true. then different values are applied to the 9 types of transport coefficients.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_TIME_RECOVERY</name>
+				<default>0.0</default>
+				<type>real array of size 9</type>
+				<description>
+					Times (in seconds) modulo ELM_TIME_PERIOD at which the ELM plateau phase ends (i.e. the transport coefficients
+					start to ramp down from the TDATA(3,ir,ik,is) values to the TDATA(2,ir,ik,is) values).
+					If ELM_DYNAMICS_MULTIPLE is .false. then the first value is applied to all the 9 types of transport coefficients.
+					If ELM_DYNAMICS_MULTIPLE is .true. then different values are applied to the 9 types of transport coefficients.
 				</description>
 			</switch>
 			<switch>
 				<name>ELM_TIME_END</name>
 				<default>0.0</default>
-				<type>real</type>
+				<type>real array of size 9</type>
 				<description>
-					Time (in seconds) modulo ELM_TIME_PERIOD at which the ELM phase ends and the ELM data is no longer used.
+					Times (in seconds) modulo ELM_TIME_PERIOD at which the overall ELM phase ends (i.e. the transport coefficients
+					start again keeping constant values equal to the TDATA(2,ir,ik,is)).
+					If ELM_DYNAMICS_MULTIPLE is .false. then the first value is applied to all the 9 types of transport coefficients.
+					If ELM_DYNAMICS_MULTIPLE is .true. then different values are applied to the 9 types of transport coefficients.
 				</description>
 			</switch>
 			<switch>
-				<name>ELM_TIME_PERIOD</name>
-				<default>0.0</default>
-				<type>real</type>
+				<name>ELM_CRASH_FACTOR</name>
+				<default>1.0E-10</default>
+				<type>real array of size 9</type>
 				<description>
-					Indicates the real frequency of simulated ELMs. See above for usage.
-					If zero, no ELM profiles are used.
+					Factor describing the logarithmic increase of the transport coefficients from the TDATA(2,ir,ik,is) values
+					to the TDATA(3,ir,ik,is) values during the ELM crash phase. By default (very low values) the increase is linear in time.
+					For higher values, the increase is faster at the beginning and slower towards the end of the crash phase.
+					If ELM_DYNAMICS_MULTIPLE is .false. then the first value is applied to all the 9 types of transport coefficients.
+					If ELM_DYNAMICS_MULTIPLE is .true. then different values are applied to the 9 types of transport coefficients.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_RECOVERY_FACTOR</name>
+				<default>1.0E-10</default>
+				<type>real array of size 9</type>
+				<description>
+					Factor describing the exponential decrease of the transport coefficients from the TDATA(3,ir,ik,is) values
+					to the TDATA(2,ir,ik,is) values during the ELM recovery phase. By default (very low values) the decrease is linear in time.
+					For higher values, the decrease is faster at the beginning and slower towards the end of the recovery phase.
+					If ELM_DYNAMICS_MULTIPLE is .false. then the first value is applied to all the 9 types of transport coefficients.
+					If ELM_DYNAMICS_MULTIPLE is .true. then different values are applied to the 9 types of transport coefficients.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_BALLOONING_EXP</name>
+				<default>0.0</default>
+				<type>real array of size 9</type>
+				<description>
+					Exponent of a ballooning-type cosine distribution describing a poloidal dependence of the ELM profiles, with
+					peaking at the poloidal location with index ELM_IXREF to the TDATA(3,ir,ik,is) values.
+					Higher values mean stronger peaking. If equal to 0.0, then the ELM profiles are poloidally constant, in the region
+					limited by ELM_IX_BEGIN and ELM_IX_END, and given by the TDATA(3,ir,ik,is) values.
+					One value for each of the 9 types of transport coefficients, whatever the value of ELM_DYNAMICS_MULTIPLE.
+					The poloidal dependence follows the generalized poloidal angle on the innermost closed flux tube, and is the same on all flux surfaces.
+					The ELM profiles are not applied in cells that do not face the core (divertor legs) if the exponent is not equal to 0.0.
+				</description>
+			</switch>
+			<switch>
+				<name>ELM_IXREF</name>
+				<default>-2</default>
+				<type>integer</type>
+				<description>
+					Poloidal index of the location where the ELM profiles peak to the TDATA(3,ir,ik,is) values, according to a
+					ballooning-type cosine distribution with exponent ELM_BALLOONING_EXP.
+					By default (-2), the outer midplane is used. Other values are only allowed for classical grids.
 				</description>
 			</switch>
 			<switch>
@@ -8709,7 +8792,8 @@
 				<default>-2</default>
 				<type>integer</type>
 				<description>
-					Poloidal position at which the ELM profile starts to be applied.
+					Poloidal position at which the ELM profile starts to be applied. Only for classical grids.
+					If both ELM_IX_BEGIN and ELM_IX_END are left at their default value (-2), the ELM profile is not limited poloidally.
 				</description>
 			</switch>
 			<switch>
@@ -8717,7 +8801,7 @@
 				<default>-2</default>
 				<type>integer</type>
 				<description>
-					Poloidal position at which the ELM profile ends being applied.
+					Poloidal position at which the ELM profile ends being applied. Only for classical grids. See ELM_IX_BEGIN.
 				</description>
 			</switch>
 		</category>
