@@ -1606,6 +1606,11 @@
 *     the poloidal component and  vla0(iCv,1,is) specifies
 *     the radial component of the
 *     anomalous velocity of species (is) on the (iCv) cell.
+*     These are the internal directions: the poloidal one is that of the
+*     poloidal field, the radial one that of the vector product of the
+*     toroidal and the poloidal field. The velocities given as input are
+*     instead positive clockwise and outwards from the core: b2tqna
+*     multiplies them by signmf and signmf*sign(cvEb(iCv,2)).
 *
 *     vsa0 - (1:nCv,0:ns-1) real*8 array.
 *     For (iCv,is) in (1:nCv,0:ns-1), vsa0(iCv,is) specifies
