@@ -827,6 +827,9 @@ ${OBJDIR}/eirmod_openmp.${MOD}:
 ${OBJDIR}/eirmod_parmmod.${MOD}:
 	@ln -sf ${EIRDIR}/eirmod_parmmod.${MOD} ${OBJDIR}
 
+${OBJDIR}/eirmod_photon.${MOD}:
+	@ln -sf ${EIRDIR}/eirmod_photon.${MOD} ${OBJDIR}
+
 ${OBJDIR}/eirmod_pressureloop.${MOD}:
 	@ln -sf ${EIRDIR}/eirmod_pressureloop.${MOD} ${OBJDIR}
 
