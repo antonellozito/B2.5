@@ -45,7 +45,7 @@
 *   ..compute gradient
       wrkf = funf*geo%fcS*geo%fcQalf(:,1)
       call div0(nCv, nFc, mpg, wrkf, gfunr)
-      wrkf = geo%fcS*geo%fcQalf(:,0)
+      wrkf = geo%fcS*geo%fcQalf(:,1)
       call div0(nCv, nFc, mpg, wrkf,wrkc)
       gfunr = (gfunr - fun*wrkc)/geo%cvVol
 
