@@ -56,6 +56,21 @@ c consistency checks for combinations of different switches (check_consistency_s
       integer :: set_transport_iyref
       integer :: nrings             ! IYS 27.03.2019
 
+c Neoclassical transport model
+      integer :: neoclassical_ic
+      integer :: neoclassical_time_steps
+      integer :: neoclassical_output
+      integer :: neoclassical_iystart
+      integer :: neoclassical_iyend
+      integer :: neoclassical_dna
+      integer :: neoclassical_vla
+      integer :: neoclassical_hci
+      integer :: neoclassical_hvi
+      integer :: neoclassical_hce
+      integer :: neoclassical_hve
+      integer :: b2tqna_transpbgr_namelist
+      real (kind=R8) :: b2tqna_eparr
+
 c Advanced fluid neutral models
       integer :: tn_style
       integer :: afn
@@ -715,6 +730,21 @@ c Matrix solver
       s % use_min_na_numerics = 0
       s % set_transport_iyref = 0
       s % nrings = 0
+
+c Neoclassical transport model
+      s % neoclassical_ic = 3
+      s % neoclassical_time_steps = 1
+      s % neoclassical_output = 0
+      s % neoclassical_iystart = -1
+      s % neoclassical_iyend = -2
+      s % neoclassical_dna = 1
+      s % neoclassical_vla = 1
+      s % neoclassical_hci = 1
+      s % neoclassical_hvi = 1
+      s % neoclassical_hce = 1
+      s % neoclassical_hve = 1
+      s % b2tqna_transpbgr_namelist = 1
+      s % b2tqna_eparr = 0.0_R8
 
 c Advanced fluid neutral models
       s % tn_style = 0
@@ -1414,6 +1444,26 @@ c relative (bcpot11_epsr) and/or absolute (bcpot11_epsa) criteria
      &                       s % use_min_na_numerics)
       call ipgeti ('set_transport_iyref', s % set_transport_iyref)
       call ipgeti ('nrings_for_no_speedup_averaging', s % nrings)            ! IYS 27.03.2019
+
+c Neoclassical transport model
+      call ipgeti ('neoclassical_ic', s % neoclassical_ic)
+      call ipgeti ('b2tqna_neoclassical_time_steps',
+     &                       s % neoclassical_time_steps)
+      call ipgeti ('b2tqna_neoclassical_output',
+     &                       s % neoclassical_output)
+      call ipgeti ('b2tqna_neoclassical_iystart',
+     &                       s % neoclassical_iystart)
+      call ipgeti ('b2tqna_neoclassical_iyend',
+     &                       s % neoclassical_iyend)
+      call ipgeti ('b2tqna_neoclassical_dna', s % neoclassical_dna)
+      call ipgeti ('b2tqna_neoclassical_vla', s % neoclassical_vla)
+      call ipgeti ('b2tqna_neoclassical_hci', s % neoclassical_hci)
+      call ipgeti ('b2tqna_neoclassical_hvi', s % neoclassical_hvi)
+      call ipgeti ('b2tqna_neoclassical_hce', s % neoclassical_hce)
+      call ipgeti ('b2tqna_neoclassical_hve', s % neoclassical_hve)
+      call ipgeti ('b2tqna_transpbgr_namelist',
+     &                       s % b2tqna_transpbgr_namelist)
+      call ipgetr ('b2tqna_eparr', s % b2tqna_eparr)
 
 c Advanced fluid neutral models
       call ipgeti ('b2mn_tn_style', s % tn_style)
@@ -2676,6 +2726,12 @@ c b2srst
 c b2tfnb
       call xertst (0.0_R8.le.s%b2tfnb_flux_limit_min_ti,
      &  'faulty internal parameter flux_limit_min_ti')
+
+c b2tqna
+      call xertst (0.le.s%neoclassical_ic.and.s%neoclassical_ic.le.4,
+     &  'faulty internal parameter neoclassical_ic')
+      call xertst (1.le.s%neoclassical_time_steps,
+     &  'faulty internal parameter neoclassical_time_steps')
 
 c b2tqce
       if (.not.(s%b2tqce_style_guard_cells.eq.0.or.

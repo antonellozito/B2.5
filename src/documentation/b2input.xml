@@ -3082,14 +3082,110 @@
 				<default>3</default>
 				<type>integer</type>
 				<description>
-					..set the contribution ic in NEOART
-					0 --- classical particle flux
-					1 --- banana plateau contribution
-					2 --- Pfirsch-Schlueter contribution
-					3 --- both banana and PS
-					4 --- all contributions
-					mind that B2.5 already calculates the classical transport !
-					avoid double transport, 0+4 for cross-checks only !
+					This switch controls the type of neoclassical component calculated by NEOART and added to the B2.5 transport coefficients, if b2tqna_user_transport.eq.8.
+					If neoclassical_ic.eq.0, then only the classical component of the neoclassical transport coefficients is added.
+					If neoclassical_ic.eq.1, then only the banana-plateau component of the neoclassical transport coefficients is added.
+					If neoclassical_ic.eq.2, then only the Pfirsch-Schlueter component of the neoclassical transport coefficients is added.
+					If neoclassical_ic.eq.3, then both banana-plateau and Pfirsch-Schlueter components of the neoclassical transport coefficients are added.
+					If neoclassical_ic.eq.4, then all components of the neoclassical transport coefficients are added.
+					B2.5 already consistently calculates the classical transport components, therefore the options 0 and 4 should only be used for testing or cross-checks. Additionally, if facdrift.eq.1, also the Pfirsch-Schlueter fluxes are already self-consistently calculated, therefore using the options 2 and 3 should be avoided as well.
+				</description>
+			</switch>
+			<switch>
+				<name>b2tqna_neoclassical_time_steps</name>
+				<default>1</default>
+				<type>integer</type>
+				<description>
+					Specifies the number of B2.5 timesteps between successive recalculations of the neoclassical transport coefficients by NEOART, if b2tqna_user_transport.eq.8.
+					The coefficients are calculated in the first timestep of the run and then every neoclassical_time_steps timesteps, only once in such a timestep for any values of b2mndt_nstg0, b2mndt_nstg1 and b2mndt_nstg2, and kept unchanged in between.
+				</description>
+			</switch>
+			<switch>
+				<name>b2tqna_neoclassical_iystart</name>
+				<default>See description (integer)</default>
+				<type>integer</type>
+				<description>
+					Index of the first poloidal ring (flux tube) of the region in which the neoclassical coefficients are added to the B2.5 transport coefficients, if b2tqna_user_transport.eq.8. The rings are counted outwards from the core boundary: -1 stands for the guard cells there, 0 for the innermost ring. On a classical grid this is the radial cell index on the basis mesh. By default equal to -1. In any case the neoclassical coefficients are only added on closed flux surfaces.
+				</description>
+			</switch>
+			<switch>
+				<name>b2tqna_neoclassical_iyend</name>
+				<default>See description (integer)</default>
+				<type>integer</type>
+				<description>
+					Index of the last poloidal ring (flux tube) of the region in which the neoclassical coefficients are added to the B2.5 transport coefficients, if b2tqna_user_transport.eq.8, counted as for neoclassical_iystart. By default equal to the last ring on closed flux surfaces.
+				</description>
+			</switch>
+			<switch>
+				<name>b2tqna_neoclassical_dna</name>
+				<default>1</default>
+				<type>integer</type>
+				<description>
+					If neoclassical_dna.eq.1 the neoclassical transport component calculated by NEOART is added to the particle diffusivity, if b2tqna_user_transport.eq.8.
+				</description>
+			</switch>
+			<switch>
+				<name>b2tqna_neoclassical_vla</name>
+				<default>1</default>
+				<type>integer</type>
+				<description>
+					If neoclassical_vla.eq.1 the neoclassical transport component calculated by NEOART is added to the radial convective velocity, if b2tqna_user_transport.eq.8.
+				</description>
+			</switch>
+			<switch>
+				<name>b2tqna_neoclassical_hci</name>
+				<default>1</default>
+				<type>integer</type>
+				<description>
+					If neoclassical_hci.eq.1 the neoclassical transport component calculated by NEOART is added to the ion thermal conductivity, if b2tqna_user_transport.eq.8.
+				</description>
+			</switch>
+			<switch>
+				<name>b2tqna_neoclassical_hvi</name>
+				<default>1</default>
+				<type>integer</type>
+				<description>
+					If neoclassical_hvi.eq.1 the neoclassical transport component calculated by NEOART is added to the radial ion thermal strange velocity, if b2tqna_user_transport.eq.8.
+				</description>
+			</switch>
+			<switch>
+				<name>b2tqna_neoclassical_hce</name>
+				<default>1</default>
+				<type>integer</type>
+				<description>
+					If neoclassical_hce.eq.1 the neoclassical transport component calculated by NEOART is added to the electron thermal conductivity, if b2tqna_user_transport.eq.8.
+				</description>
+			</switch>
+			<switch>
+				<name>b2tqna_neoclassical_hve</name>
+				<default>1</default>
+				<type>integer</type>
+				<description>
+					If neoclassical_hve.eq.1 the neoclassical transport component calculated by NEOART is added to the radial electron thermal strange velocity, if b2tqna_user_transport.eq.8.
+				</description>
+			</switch>
+			<switch>
+				<name>b2tqna_neoclassical_output</name>
+				<default>0</default>
+				<type>integer</type>
+				<description>
+					If neoclassical_output.eq.1 the neoclassical transport coefficients calculated by NEOART at all time steps at which it is called are outputted along the outer midplane to the b2neo.nc file, if b2tqna_user_transport.eq.8.
+				</description>
+			</switch>
+			<switch>
+				<name>b2tqna_transpbgr_namelist</name>
+				<default>1</default>
+				<type>integer</type>
+				<description>
+					If transpbgr_namelist.ge.1, and b2tqna_user_transport.eq.8, the constant transport coefficients to be added outside of the closed flux region are read from the b2.transpbgr.parameters file, if present.
+				</description>
+			</switch>
+			<switch>
+				<name>b2tqna_eparr</name>
+				<default>0.0</default>
+				<type>real</type>
+				<description>
+					Parallel electric field times the major radius (in V) used by NEOART for the Ware pinch, if b2tqna_user_transport.eq.8.
 				</description>
 			</switch>
 			<switch>
@@ -10317,6 +10413,56 @@
 				<type>real array of size(0:NS-1)</type>
 				<description>
 					Scaling factors for rtbr: bremsstrahlung radiation rates of species (is).
+				</description>
+			</switch>
+		</category>
+		<category name="b2.neoclassical_transport.parameters">
+			<introduction>
+				<namelist>NEOCLASSICAL_TRANSPORT</namelist>
+				<description>
+					Read if 'b2tqna_user_transport' is set to 8.
+					Used to set the calculation of neoclassical transport coefficients for specific species.
+				</description>
+			</introduction>
+			<switch>
+				<name>NEO_NS_SET</name>
+				<default>.true.</default>
+				<type>logical array of size(0:NS-1)</type>
+				<description>
+					Specifies whether the neoclassical contribution is applied to particle diffusivity and radial convective velocity for the species (is).
+				</description>
+			</switch>
+		</category>
+		<category name="b2.transpbgr.parameters">
+			<introduction>
+				<namelist>TRANSPBGR</namelist>
+				<description>
+					Read if 'b2tqna_user_transport' is set to 8 and 'b2tqna_transpbgr_namelist' is not 0.
+					Used to add constant transport coefficients outside of the closed flux region, where no neoclassical transport is calculated.
+				</description>
+			</introduction>
+			<switch>
+				<name>FIX_DNA</name>
+				<default>0.0</default>
+				<type>real</type>
+				<description>
+					Particle diffusivity added for all charged species (in m^2/s).
+				</description>
+			</switch>
+			<switch>
+				<name>FIX_HCI</name>
+				<default>0.0</default>
+				<type>real</type>
+				<description>
+					Ion thermal diffusivity added for all charged species (in m^2/s).
+				</description>
+			</switch>
+			<switch>
+				<name>FIX_HCE</name>
+				<default>0.0</default>
+				<type>real</type>
+				<description>
+					Electron thermal diffusivity added (in m^2/s).
 				</description>
 			</switch>
 		</category>

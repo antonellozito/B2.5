@@ -23,6 +23,8 @@
       use b2mod_running_average
       use b2mod_batch_average
      & , only : batch_av_all
+      use b2mod_neoclassical
+     & , only : newneo, neo_itim
       use b2mod_tallies
      & , only : b2qie
       use b2mod_switches
@@ -326,7 +328,12 @@ ctmp.dpc
         istg(1) = 0
     2   if (istg(1).lt.switch%nstg(1) .and. .not.quit_residual) then
 *   ..calculate neoclassical transport only in intermediate loop
-!WG_TODO          newneo=.true.
+*     (once in every neoclassical_time_steps time steps)
+          if (mod(itim,switch%neoclassical_time_steps).eq.0 .and.
+     &        itim.ne.neo_itim) then
+            newneo=.true.
+            neo_itim=itim
+          end if
 
 *   ..one-off calculation of transport coefficients
           call b2xpni (nCv, ns, st%pl%na, st%dv%ni)
@@ -339,7 +346,6 @@ ctmp.dpc
           call b2tral (nCv, nFc, nVx, ns, nscx, nscxmax, iscx, ismain,   !srv 23.11.10
      &      switch, geo, mpg, st%pl, st%dv, st%rt, st_ext, st%co,
      &      st%co_ns)
-!WG_TODO         newneo=.true.
           call b2tanml (nCv, nFc, nVx, ns, ismain, switch, geo, mpg,
      &      st%co%csig_an, st%pl%po, st%dv%ne, st%pl%na, st%rt%rza,
      &      st%dv%fchanml_a, st%dv%fchanml)
