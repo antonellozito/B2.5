@@ -116,7 +116,7 @@
       real (kind=R8) ::
      *  df0, dfvsb, dfhcb, dfhce, dfsig, dfalf,
      1  dcx, dion, vcx, lcx, lion, din, dnn,
-     1  poloidal_scale_factor
+     1  poloidal_scale_factor, signx, signy
       real (kind=R8) ::
      *  min_df0_tmp, max_df0_tmp, tav
       integer elm_count
@@ -551,6 +551,24 @@ c ank added blobby transport
         call xerrab ('user_transport value not coded')
       endif
 #endif
+*   ..the velocities above are positive in clockwise direction and
+*     outwards from the core: convert them to the internal directions,
+*     along the poloidal field and normal to it (only defined with
+*     respect to a core)
+      if (any(mpg%cvOnClosedSurface(1:mpg%nCi))) then
+        do iCv = 1, nCv
+          signx = geo%signmf
+          signy = geo%signmf*sign(1.0_R8,geo%cvEb(iCv,2))
+          vla0(iCv,0,:) = signx*vla0(iCv,0,:)
+          vla0(iCv,1,:) = signy*vla0(iCv,1,:)
+          vma0(iCv,0,:) = signx*vma0(iCv,0,:)
+          vma0(iCv,1,:) = signy*vma0(iCv,1,:)
+          hvi0(iCv,0) = signx*hvi0(iCv,0)
+          hvi0(iCv,1) = signy*hvi0(iCv,1)
+          hve0(iCv,0) = signx*hve0(iCv,0)
+          hve0(iCv,1) = signy*hve0(iCv,1)
+        enddo
+      endif
 c sc  implementation of turbulence closure models 29.11.2018-23/9/2020
       if(switch%transport_keps.ne.0) then
         call set_transport_keps(
