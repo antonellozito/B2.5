@@ -30,6 +30,8 @@ c 2002-09-11: logic revised
       use b2mod_elements
       use b2mod_geo_corner
       use b2mod_input_profile
+      use b2mod_neoclassical
+     , , only : neo_ns_set, read_b2mod_neoclassical_namelist
       use b2mod_user_namelist
       use b2mod_boundary_namelist
       use b2mod_neutrals_namelist
@@ -190,6 +192,7 @@ c 2002-09-11: logic revised
       integer iy_nocoreExB, bc_type16_ref, bc_type20_ref, bc_type21_ref
       integer nrings, nrings1
       integer iyref, iyref1
+      integer neoclassical_iystart, neoclassical_iyend
       integer ix1, ix2, iy1, iy2
       integer ix11, ix21, iy11, iy21
       integer elm_ix1, elm_ix2
@@ -1449,6 +1452,10 @@ c 2002-09-11: logic revised
       call ipgeti ('b2mwti_jxi', jxi)
       call ipgeti ('b2mwti_jxa', jxa)
       call ipgeti ('set_transport_iyref', iyref)
+      neoclassical_iystart = -1
+      neoclassical_iyend = jsep
+      call ipgeti ('b2tqna_neoclassical_iystart', neoclassical_iystart)
+      call ipgeti ('b2tqna_neoclassical_iyend', neoclassical_iyend)
       call ipgeti ('eirene_lhalpha', lhalpha)
       call ipgeti ('b2tqna_iy1', iy1)
       call ipgeti ('b2tqna_iy2', iy2)
@@ -1736,6 +1743,10 @@ c 2002-09-11: logic revised
       else
         iyref1 = jsep1
       endif
+      neoclassical_iystart = conformal_convert
+     .   (non_commensurate,2,jxa,neoclassical_iystart,nx,ny,nx1,ny1,0)
+      neoclassical_iyend = conformal_convert
+     .   (non_commensurate,2,jxa,neoclassical_iyend,nx,ny,nx1,ny1,2)
       iyped1 = conformal_convert
      .   (non_commensurate,2,jxa,iyped,nx,ny,nx1,ny1,4)
       iy11 = conformal_convert
@@ -1847,6 +1858,10 @@ c 2002-09-11: logic revised
           iswitch = bc_type21_ref
         case('set_transport_iyref')
           iswitch = iyref1
+        case('b2tqna_neoclassical_iystart')
+          iswitch = neoclassical_iystart
+        case('b2tqna_neoclassical_iyend')
+          iswitch = neoclassical_iyend
         case('b2tqna_iy1')
           iswitch = iy11
         case('b2tqna_iy2')
@@ -12249,6 +12264,36 @@ cxpb as they no longer necessarily point to the same species
         write(nout(5),'(a)') 'b2.user.parameters'
         write(*,*) 'No changes needed in b2.user.parameters'
       end if
+
+*   ..write new b2.neoclassical_transport.parameters, if needed
+      filename='b2.neoclassical_transport.parameters'
+      call find_file(filename,todo)
+      if (todo) then
+        call read_b2mod_neoclassical_namelist
+        todo = .false.
+        do is = 0, ns-1
+          if (is1(is).ne.is) todo = todo .or. .not.neo_ns_set(is)
+        enddo
+        new_filename = 'b2.neoclassical_transport.parameters.2'
+        call find_file(new_filename,found)
+        if (found) then
+          write(6,*) trim(new_filename),' already present!'
+        else if (todo) then
+          write(*,*) 'Writing '//trim(new_filename)
+          write(nout(5),'(a)') trim(new_filename)
+          open(99,file=new_filename)
+          write(99,'(a)') '&NEOCLASSICAL_TRANSPORT'
+          do is = 0, ns-1
+            if (is1(is).ne.-1 .and. .not.neo_ns_set(is))
+     .       write(99,'(1x,a,i3,a)') 'NEO_NS_SET(',is1(is),')=.false.,'
+          enddo
+          write(99,'(a1)') '/'
+          close(99)
+        else
+          write(nout(5),'(a)') trim(filename)
+          write(*,*) 'No changes needed in '//trim(filename)
+        endif
+      endif
 
 *   ..write new b2yq.dat, if needed
       filename='b2yq.dat'
