@@ -2797,9 +2797,9 @@ c 2002-09-11: logic revised
           elm_crash_factor=1.0e-10_R8
           elm_recovery_factor=1.0e-10_R8
           elm_ballooning_exp=0.0_R8
-          elm_ix_begin=-2
-          elm_ix_end=-2
-          elm_ixref=-2
+          elm_ix_begin=-180.0_R8
+          elm_ix_end=180.0_R8
+          elm_ixref=0.0_R8
           transport_filename='b2.transport.inputfile'
           transport_time_mod=0.0_R8
           transport_time_switch=0.0_R8
@@ -3020,24 +3020,12 @@ cxpb We must ensure we have not already listed this additional species
      .     'ELM_BALLOONING_EXP=',elm_ballooning_exp
           if (elm_time_period.ne.0.0_R8) write(99,'(1x,a,1p,g10.3,a)')
      .     'ELM_TIME_PERIOD=',elm_time_period,','
-          if (elm_ix_begin.ne.-2) then
-            elm_ix_begin = conformal_convert(non_commensurate,1,
-     .       elm_ix_begin,jsep,nx,ny,nx1,ny1,1)
-            write(99,'(1x,a,i4,a)')
-     .       'ELM_IX_BEGIN=',elm_ix_begin,','
-          endif
-          if (elm_ix_end.ne.-2) then
-            elm_ix_end = conformal_convert(non_commensurate,1,
-     .       elm_ix_end,jsep,nx,ny,nx1,ny1,3)
-            write(99,'(1x,a,i4,a)')
-     .       'ELM_IX_END=',elm_ix_end,','
-          endif
-          if (elm_ixref.ne.-2) then
-            elm_ixref = conformal_convert(non_commensurate,1,
-     .       elm_ixref,jsep,nx,ny,nx1,ny1,3)
-            write(99,'(1x,a,i4,a)')
-     .       'ELM_IXREF=',elm_ixref,','
-          endif
+          if (elm_ix_begin.ne.-180.0_R8) write(99,'(1x,a,1p,g12.5,a)')
+     .     'ELM_IX_BEGIN=',elm_ix_begin,','
+          if (elm_ix_end.ne.180.0_R8) write(99,'(1x,a,1p,g12.5,a)')
+     .     'ELM_IX_END=',elm_ix_end,','
+          if (elm_ixref.ne.0.0_R8) write(99,'(1x,a,1p,g12.5,a)')
+     .     'ELM_IXREF=',elm_ixref,','
           write(99,'(a1)') '/'
           close(99)
         end if

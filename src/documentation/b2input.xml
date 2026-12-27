@@ -8600,7 +8600,7 @@
 				<default>.false.</default>
 				<type>logical</type>
 				<description>
-					If .true., transport coefficients profiles are not implemented in the private flux regions.
+					If .true., transport coefficients profiles are not implemented in the private flux regions. The ELM profiles are never applied there, for any value of NO_PFLUX.
 				</description>
 			</switch>
 			<switch>
@@ -8608,7 +8608,7 @@
 				<default>.false.</default>
 				<type>logical</type>
 				<description>
-					If .true., transport coefficients profiles are not implemented in the divertor regions.
+					If .true., transport coefficients profiles are not implemented in the divertor regions. The ELM profiles are never applied there, for any value of NO_DIV.
 				</description>
 			</switch>
 			<switch>
@@ -8741,39 +8741,41 @@
 				<type>real array of size 9</type>
 				<description>
 					Exponent of a ballooning-type cosine distribution describing a poloidal dependence of the ELM profiles, with
-					peaking at the poloidal location with index ELM_IXREF to the TDATA(3,ir,ik,is) values.
+					peaking at the poloidal angle ELM_IXREF to the TDATA(3,ir,ik,is) values.
 					Higher values mean stronger peaking. If equal to 0.0, then the ELM profiles are poloidally constant, in the region
 					limited by ELM_IX_BEGIN and ELM_IX_END, and given by the TDATA(3,ir,ik,is) values.
 					One value for each of the 9 types of transport coefficients, whatever the value of ELM_DYNAMICS_MULTIPLE.
 					The poloidal dependence follows the generalized poloidal angle on the innermost closed flux tube, and is the same on all flux surfaces.
-					The ELM profiles are not applied in cells that do not face the core (divertor legs) if the exponent is not equal to 0.0.
 				</description>
 			</switch>
 			<switch>
 				<name>ELM_IXREF</name>
-				<default>-2</default>
-				<type>integer</type>
+				<default>0.0</default>
+				<type>real</type>
 				<description>
-					Poloidal index of the location where the ELM profiles peak to the TDATA(3,ir,ik,is) values, according to a
+					Poloidal angle (in degrees, defined as for ELM_IX_BEGIN) of the location where the ELM profiles peak to the TDATA(3,ir,ik,is) values, according to a
 					ballooning-type cosine distribution with exponent ELM_BALLOONING_EXP.
-					By default (-2), the outer midplane is used. Other values are only allowed for classical grids.
+					By default (0.0), the outer midplane is used. The cell of the innermost closed flux tube closest to this angle is taken.
 				</description>
 			</switch>
 			<switch>
 				<name>ELM_IX_BEGIN</name>
-				<default>-2</default>
-				<type>integer</type>
+				<default>-180.0</default>
+				<type>real</type>
 				<description>
-					Poloidal position at which the ELM profile starts to be applied. Only for classical grids.
-					If both ELM_IX_BEGIN and ELM_IX_END are left at their default value (-2), the ELM profile is not limited poloidally.
+					Poloidal angle (in degrees) at which the ELM profiles start to be applied. The region where they are applied extends in clockwise direction from ELM_IX_BEGIN to ELM_IX_END: on each flux tube, from the first to the last cell with its centre between the two angles.
+					By default (from -180.0 to 180.0) this region is not limited poloidally. In any case the ELM profiles are never applied in the divertor and private flux regions, for any values of NO_DIV and NO_PFLUX.
+					The poloidal angle is the geometrical one in the (R,Z) plane, around the centre of the innermost closed flux tube of the grid (halfway between its smallest and largest R, and halfway between its smallest and largest Z; its coordinates are written to the output of the run).
+					It is 0 at the outer midplane (at the cell of the innermost closed flux tube cut by the RZOMP segment of b2.user.parameters) and positive in clockwise direction, with R to the right and Z upwards: about 90 below the core, about 180 or -180 at the inner midplane, about -90 above the core.
+					The angles are valid for any grid. They need closed flux surfaces.
 				</description>
 			</switch>
 			<switch>
 				<name>ELM_IX_END</name>
-				<default>-2</default>
-				<type>integer</type>
+				<default>180.0</default>
+				<type>real</type>
 				<description>
-					Poloidal position at which the ELM profile ends being applied. Only for classical grids. See ELM_IX_BEGIN.
+					Poloidal angle (in degrees) at which the ELM profiles end being applied. See ELM_IX_BEGIN.
 				</description>
 			</switch>
 		</category>
