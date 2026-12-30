@@ -8252,6 +8252,9 @@
 						25: Peak electron density along a specific boundary. The boundary index should be defined by FB_REG_PAR. By default it equals 2, which usually maps to the outer target.
 						26: Peak saturation current along a specific boundary. The boundary index should be defined by FB_REG_PAR. By default it equals 2, which usually maps to the outer target.
 						27: Total particle content in the SOL and PFR for the isonuclear sequence (including Eirene neutrals).
+						28: Neutral pressure of this sequence (in Pa) as for 20, but averaged over a list of Eirene triangles, inside or outside of the B2.5 grid (only for coupled runs). The numbers of the triangles, as in fort.34 and fort.35, are given with FB_REG and FB_REGP. A triangle inside the B2.5 grid has the pressure of its control volume. No action before the first call of Eirene, or if no neutral of this sequence is found there.
+						29: Density of one ion species at the outer midplane separatrix. As for 17, but only for the species FB_SPECIES itself (one charge state, or one bundle of charge states).
+						30: Density of one ion species, averaged over the volume of the cells defined with fb_reg or fb_reg_par. Only for the species FB_SPECIES itself (one charge state, or one bundle of charge states).
 				</description>
 			</switch>
 			<switch>
@@ -8284,6 +8287,7 @@
 					Choice for the actuator used for the feedback.
 					0: no action
 					1: gas puff via boundary condition
+						For coupled runs, in the stratum FB_ISTRA or in the strata listed in FB_STRA.
 					2: rescale na [[Experimental!! Does not guarantee stable code runs]]
 					3: charged species particle flux BC
 					4: electron heat flux BC
@@ -8294,6 +8298,7 @@
 						If FB_IB.eq.0, albedo changes at all boundaries and surfaces where it is not unity. This applies to all isonuclear sequences.
 						If FB_IB.lt.0, albedo changes where FB_IB.eq.index of Eirene non-default standard surface. This applies only to the isonuclear sequence for which this FB_ACTUATOR is set.
 						If FB_IB.gt.0, albedo changes where FB_IB.eq.index of Eirene non-default standard surface for coupled runs or the index of the boundary conditon in b2.boundary.parameters for fluid neutrals runs. This then applies to all isonuclear sequences.
+						With FB_SURF instead of FB_IB, albedo changes at a list of Eirene surfaces of any type, only for the isonuclear sequence for which this FB_ACTUATOR is set.
 				</description>
 			</switch>
 			<switch>
@@ -8319,6 +8324,7 @@
 				<type>integer array of size (NFB)</type>
 				<description>
 					Specifies the species used to calculate the controlled variable and to which the actuator is applied. It follows the B2.5 plasma species enumeration. In general, controlled quantities are calculated on the whole isonuclear sequence to which fb_species(ifb) belongs. Then if fb_actuator.eq.1, it is applied to neutral species through gas puff; if fb_actuator.eq.2, it is applied to the ionized species only; if fb_actuator.eq.3 it is applied only to fb_species. For fb_type.eq.6 and fb_actuator.eq.3 then it is also applied to all ionized species (as in the old feedback treatment). Overridden by switch 'b2stbc_isfeedback'.
+					For fb_type.eq.29 and 30, fb_species must be the ion species of which the density is controlled. The gas puff and the pump act on its isonuclear sequence.
 				</description>
 			</switch>
 			<switch>
@@ -8421,6 +8427,47 @@
 					If the two FB_REG and FB_REGP are not defined, then the code will look for this array.
 					For fb_type 6-10-11-12-13-23-24-25-26, fb_reg_par(ifb,:) indicates the starting (iFb,1) and ending (iFb,2) face region label over which the controlled quantity is calculated.
 					For fb_type 1-2-4-5-8, fb_reg_par(ifb,:) indicates the starting (iFb,1) and ending (iFb,2) volume region label over which the controlled quantity is calculated.
+					For fb_type 30, fb_reg_par(ifb,:) contains one or two volume region labels.
+				</description>
+			</switch>
+			<switch>
+				<name>FB_SURFP</name>
+				<default>0</default>
+				<type>integer array of size (NFB,2)</type>
+				<description>
+					Pointing for each feedback to the first index in FB_SURF, and its number of surfaces.
+				</description>
+			</switch>
+			<switch>
+				<name>FB_SURF</name>
+				<default>0</default>
+				<type>integer array of size (nMxFbReg)</type>
+				<description>
+					Listing for each feedback with FB_ACTUATOR=8 the Eirene surfaces where the pumping albedo is modified (only for coupled runs, and without FB_IB).
+					A positive number is an additional surface (block 3b of the Eirene input file), a negative number a non-default standard surface (block 3a).
+					Only the atoms of the isonuclear sequence of FB_SPECIES and the molecules that contain them are changed. Their absorption coefficients in the Eirene input file are multiplied by one common factor for all surfaces of the list.
+					The factor starts from 1, is saved in SAVED_FB_ACTUATOR, and is limited by FB_PUFF_MIN and FB_PUFF_MAX (no upper limit if both are 0) and so that no absorption coefficient becomes larger than 1. FB_OVERSHOOT is not used.
+					It is updated once per call of Eirene: factor --&gt; factor * (puff + core flux - flux absorbed at all other surfaces) / (flux pumped at the surfaces of the list) / rescaling.
+					The first call of Eirene in every run uses the absorption coefficients of the Eirene input file.
+					Only for FB_RESCALE_OPTION = 1, 2, 3 or 7. Every surface of the list must absorb this species partly in the Eirene input file.
+				</description>
+			</switch>
+			<switch>
+				<name>FB_STRAP</name>
+				<default>0</default>
+				<type>integer array of size (NFB,2)</type>
+				<description>
+					Pointing for each feedback to the first index in FB_STRA, and its number of strata.
+				</description>
+			</switch>
+			<switch>
+				<name>FB_STRA</name>
+				<default>0</default>
+				<type>integer array of size (nMxFbReg)</type>
+				<description>
+					Listing for each feedback with FB_ACTUATOR=1 the Eirene strata where the gas puff feedback is applied, to be used instead of FB_ISTRA if several puff strata of the same species shall be controlled together (only for coupled runs).
+					The controlled quantity is the total gas puff of these strata: FB_PUFF_MIN, FB_PUFF_MAX and SAVED_FB_ACTUATOR refer to the total.
+					All strata of the list are multiplied by the same factor, so that they keep the ratios given by USERFLUXPARM in b2.neutrals.parameters.
 				</description>
 			</switch>
 		</category>
