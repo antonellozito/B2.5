@@ -5,8 +5,6 @@
       use b2mod_constants
       use b2mod_b2cmpa
       use b2mod_b2cmpb
-      use b2mod_b2plot
-     & , only : b2_fnmti
       use b2mod_diag
       use b2mod_time
       use b2mod_neutrals_namelist
@@ -1860,9 +1858,13 @@ cxpb size is changed in b2mod_dimensions
                 t1 = mpg%bcFcOr(ic)
                 t0 = dv%fht(fbReg(iFc),0)+dv%fht(fbReg(iFc),1)
                 t0 = t1*t0/geo%fcS(fbReg(iFc))
-                if (switch%use_eirene.ne.0) then
-                  t0 = t0 + ewldt_res(b2_fnmti(fbReg(iFc)))
-     .                    - ewldrp_res(b2_fnmti(fbReg(iFc)))
+! the wall loads of Eirene exist from its first call on, or from fort.44
+                if (switch%use_eirene.ne.0 .and.
+     .              allocated(ewldt_res) .and.
+     .              allocated(fnmti_B2)) then
+                  i = findloc(fnmti_B2(1:size(ewldt_res)),
+     .                        fbReg(iFc), dim=1, back=.true.)
+                  if (i.gt.0) t0 = t0 + ewldt_res(i) - ewldrp_res(i)
                 endif
                 fb_current(ifb) = max(fb_current(ifb),t0)
               enddo
