@@ -1063,6 +1063,16 @@
 				</description>
 			</switch>
 			<switch>
+				<name>b2tqna_experiment_inputfile</name>
+				<default>0</default>
+				<type>integer</type>
+				<description>
+					Experimental profiles file indicator. If b2tqna_experiment_inputfile.eq.1, then the code looks for the file b2.experiment.inputfile, in which it expects to find the experiment namelist.
+					The chosen anomalous transport coefficients are then changed during the run until the calculated radial gradients at the outer or inner midplane match those of the experimental profiles.
+					Not available in the differentiated versions of the code.
+				</description>
+			</switch>
+			<switch>
 				<name>b2mndr_eirene</name>
 				<default>0</default>
 				<type>integer</type>
@@ -8690,6 +8700,207 @@
 				<type>integer</type>
 				<description>
 					Poloidal position at which the ELM profile ends being applied.
+				</description>
+			</switch>
+		</category>
+		<category name="b2.experiment.inputfile">
+			<introduction>
+				<namelist>EXPERIMENT</namelist>
+				<description>
+					Experimental radial profiles at the midplanes, whose gradients are matched by changing the anomalous transport coefficients during the run.
+					Only used if 'b2tqna_experiment_inputfile' is set to 1.
+					The fitted coefficients overwrite those of b2ah.dat, b2mn.dat, b2.transport.parameters and b2.transport.inputfile, from which they start. All other coefficients keep the values given there.
+					Only the gradients are matched, not the absolute values of the profiles, which are determined by the boundary conditions.
+					The arrays with size (4,0:NS) have the indices (IQ,IS): IQ is the fitted quantity, IS is a species index.
+					IQ=1 means electron density (in m<sup>-3</sup>). IS is any ion of the isonuclear sequence whose coefficient is changed.
+					IQ=2 means density of the ion species IS (in m<sup>-3</sup>). The coefficient of all the ions of its isonuclear sequence is changed.
+					IQ=3 means ion temperature (in eV). The heat diffusivity of all ions is changed. IS is not used, it can be 1.
+					IQ=4 means electron temperature (in eV). The electron heat diffusivity is changed. IS is not used, it can be 1.
+					The coefficients at the end of the run are saved in b2.transport_fit_save.parameters, from which the next run continues. To start again from the other transport inputs, remove that file.
+					The file b2.transport.inputfile.fit is also written. It contains the profiles of b2.transport.inputfile with those of the fitted coefficients, and can be used as b2.transport.inputfile without a further fit.
+					The fit cannot be used together with the ELM model or with changes in time of b2.transport.inputfile.
+				</description>
+			</introduction>
+			<switch>
+				<name>NDATA</name>
+				<default>0</default>
+				<type>integer array of size (1,4,0:NS)</type>
+				<description>
+					Number of points of the experimental profile (1,IQ,IS). Should not exceed 1000. Profiles with NDATA=0 are not fitted.
+				</description>
+			</switch>
+			<switch>
+				<name>TDATA</name>
+				<default>0.0</default>
+				<type>real array of size (2,1000,4,0:NS)</type>
+				<description>
+					For (i,ir,IQ,IS) in (1:2,1:1000,1:4,0:NS), TDATA(1,ir,:,:) contains the radial location of the profile point (ir), as distance to the separatrix in metres at the chosen midplane, positive outwards and increasing with (ir).
+					TDATA(2,ir,:,:) contains the value of the experimental profile at point (ir). The profiles should be smooth, since the coefficients follow their gradients.
+				</description>
+			</switch>
+			<switch>
+				<name>COEFF</name>
+				<default>1</default>
+				<type>integer array of size (4,0:NS)</type>
+				<description>
+					Type of the coefficient changed to match a density, numbered as in b2.transport.inputfile. Only used for IQ=1 and IQ=2.
+					COEFF=1 means density-driven particle diffusivity
+					COEFF=2 means pressure-driven particle diffusivity
+					COEFF=6 means radial pinch velocity, in the direction used in b2.transport.inputfile
+				</description>
+			</switch>
+			<switch>
+				<name>MIDPLANE</name>
+				<default>1</default>
+				<type>integer array of size (4,0:NS)</type>
+				<description>
+					Midplane of the experimental profile.
+					MIDPLANE=1 means outer midplane, set with RZOMP in b2.user.parameters
+					MIDPLANE=2 means inner midplane, set with RZIMP in b2.user.parameters
+				</description>
+			</switch>
+			<switch>
+				<name>APPLY_DIV</name>
+				<default>.false.</default>
+				<type>logical array of size (4,0:NS)</type>
+				<description>
+					If .true., the fitted coefficient is also applied in the divertor regions outside of the private flux regions, for any value of NO_DIV in b2.transport.inputfile. Otherwise, the coefficients given by the other transport inputs are used there. Should be .false. for non-classical vessel mode grids.
+				</description>
+			</switch>
+			<switch>
+				<name>APPLY_PFR</name>
+				<default>.false.</default>
+				<type>logical array of size (4,0:NS)</type>
+				<description>
+					If .true., the fitted coefficient is also applied in the private flux regions, for any value of NO_PFLUX in b2.transport.inputfile. Otherwise, the coefficients given by the other transport inputs are used there.
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_TIME</name>
+				<default>5.0e-3</default>
+				<type>real array of size (4,0:NS)</type>
+				<description>
+					Response time of the fit (in seconds). Higher values give a slower, smoother change of the coefficient, less sensitive to the statistical noise of Eirene.
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_START</name>
+				<default>0.0</default>
+				<type>real array of size (4,0:NS)</type>
+				<description>
+					Simulation time (in seconds) before which the coefficient is not changed.
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_RMIN</name>
+				<default>first point of the profile</default>
+				<type>real array of size (4,0:NS)</type>
+				<description>
+					Lowest radial location (in metres) of the range where the gradients are matched. Outside of this range, the coefficient is changed as at the nearest point inside.
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_RMAX</name>
+				<default>last point of the profile</default>
+				<type>real array of size (4,0:NS)</type>
+				<description>
+					Highest radial location (in metres) of the range where the gradients are matched.
+				</description>
+			</switch>
+			<switch>
+				<name>COEFF_MIN</name>
+				<default>0.01, or -50.0 for a pinch velocity</default>
+				<type>real array of size (4,0:NS)</type>
+				<description>
+					Lowest value allowed for the coefficient (in m<sup>2</sup>/s, or m/s for a pinch velocity).
+				</description>
+			</switch>
+			<switch>
+				<name>COEFF_MAX</name>
+				<default>10.0, or 50.0 for a pinch velocity</default>
+				<type>real array of size (4,0:NS)</type>
+				<description>
+					Highest value allowed for the coefficient (in m<sup>2</sup>/s, or m/s for a pinch velocity).
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_TOL</name>
+				<default>0.02</default>
+				<type>real array of size (4,0:NS)</type>
+				<description>
+					Relative mismatch of the gradients below which the coefficient is not changed.
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_LEVEL</name>
+				<default>.true.</default>
+				<type>logical array of size (4,0:NS)</type>
+				<description>
+					If .false., only the shape of the profile is matched: the common part of the correction is not applied. To be used if the flux through the core boundary is not consistent with the experimental gradients.
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_STEPS</name>
+				<default>1</default>
+				<type>integer</type>
+				<description>
+					Number of time steps between two changes of the coefficients. The gradients are averaged over these time steps.
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_AMAX</name>
+				<default>0.2</default>
+				<type>real</type>
+				<description>
+					Largest part of the correction applied in one change. The part applied is the time since the last change divided by FIT_TIME, limited to FIT_AMAX.
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_FACMAX</name>
+				<default>2.0</default>
+				<type>real</type>
+				<description>
+					Largest ratio between calculated and experimental gradients used to calculate the correction.
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_DVMAX</name>
+				<default>20.0</default>
+				<type>real</type>
+				<description>
+					Largest correction of a pinch velocity (in m/s).
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_GRADMIN</name>
+				<default>0.005</default>
+				<type>real</type>
+				<description>
+					Points where the experimental gradient is below this part of its largest value are not fitted, the coefficient follows the nearest fitted points. The same holds where the calculated and experimental gradients have opposite signs.
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_SPECMIN</name>
+				<default>0.5</default>
+				<type>real</type>
+				<description>
+					Points where the species changed are too few are not fitted, the coefficient follows the nearest fitted points. This is the lowest part of the electron density given by the ions of the sequence (IQ=1), or of the density of the sequence given by the species IS (IQ=2).
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_DRIFTFRAC</name>
+				<default>0.8</default>
+				<type>real</type>
+				<description>
+					See FIT_DRIFTTIME.
+				</description>
+			</switch>
+			<switch>
+				<name>FIT_DRIFTTIME</name>
+				<default>10.0</default>
+				<type>real</type>
+				<description>
+					If the correction has the same sign in more than the part FIT_DRIFTFRAC of the fitted points for longer than FIT_DRIFTTIME*FIT_TIME, without a better match, the coefficient is not changed any more in this run, and a warning is written. If zero, this test is switched off.
 				</description>
 			</switch>
 		</category>

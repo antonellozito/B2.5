@@ -489,6 +489,7 @@ c b2tqna
       integer :: b2tqna_new_df0
       integer :: b2tqna_ixref
       integer :: b2tqna_transport_inputfile
+      integer :: b2tqna_experiment_inputfile
       integer :: b2tqna_ballooning_sig
       integer :: b2tqna_limit_coeff
 
@@ -1145,6 +1146,7 @@ c b2tqna
       s % b2tqna_new_df0 = 0
       s % b2tqna_ixref = 1
       s % b2tqna_transport_inputfile = 0
+      s % b2tqna_experiment_inputfile = 0
       s % b2tqna_ballooning_sig = 1
       s % b2tqna_limit_coeff = 0
       s % bar_width = 0.0_R8
@@ -1859,6 +1861,8 @@ c b2tqna
       call ipgetr ('b2tqna_max_df0', s % b2tqna_max_df0)
       call ipgeti ('b2tqna_ixref', s % b2tqna_ixref)
       call ipgeti ('b2tqna_inputfile', s % b2tqna_transport_inputfile)
+      call ipgeti ('b2tqna_experiment_inputfile',
+     & s % b2tqna_experiment_inputfile)
       call ipgetr ('b2tqna_ballooning', s % b2tqna_ballooning)
       call ipgetr ('b2tqna_bb_ref', s % b2tqna_bb_ref)
       call ipgetr ('b2tqna_ballooning_rescale',

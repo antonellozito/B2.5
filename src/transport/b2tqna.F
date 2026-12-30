@@ -22,6 +22,10 @@
       use b2us_plasma
       use b2mod_ad
      & , only : ncall_b2tqna
+#ifndef FIXED_POINT
+      use b2mod_transport_fit
+     & , only : set_transport_fit
+#endif
 #ifndef NAGFOR
 ! csc The following are not necessary for computation but are needed
 !     for adjoint AD to avoid side-effect variables
@@ -455,6 +459,14 @@ cxpb Corrected for dimensionality
       if(switch%b2tqna_transport_inputfile.eq.1) then
         call transport_input(nCv, ns, geo, mpg, pl, dv, rt, hcib,
      &   dna0, dpa0, vla0, vsa0, hci0, hce0, sig0, alf0, ncall_b2tqna)
+      endif
+#ifndef FIXED_POINT
+      if(switch%b2tqna_experiment_inputfile.eq.1)
+     & call set_transport_fit(nCv, ns, switch, geo, mpg, pl, dv, rt,
+     &   hcib, dna0, dpa0, vla0, hce0)
+#endif
+      if(switch%b2tqna_transport_inputfile.eq.1.or.
+     &   switch%b2tqna_experiment_inputfile.eq.1) then
 *     ..recompute hci0, hcn0
         hci0 = 0.0_R8
         hcn0 = 0.0_R8

@@ -35,6 +35,8 @@ c 2002-09-11: logic revised
       use b2mod_neutrals_namelist
       use b2mod_numerics_namelist
       use b2mod_transport_namelist
+      use b2mod_transport_fit
+     , , only : convert_experiment_input
       use b2mod_transport_models
       use b2mod_b2cmpa
       use b2mod_b2cmpb
@@ -3031,6 +3033,23 @@ cxpb We must ensure we have not already listed this additional species
         deallocate(px)
         deallocate(pf)
       enddo
+
+*  ..write new b2.experiment.inputfile
+      filename='b2.experiment.inputfile'
+      call find_file(filename,todo)
+      new_filename='b2.experiment.inputfile.2'
+      call find_file(new_filename,found)
+      if (found) write(6,*) trim(new_filename), ' already present!'
+      if (todo.and..not.found) then
+        if (same_bundling) then
+          write(nout(5),'(a)') 'b2.experiment.inputfile'
+          write(*,*) 'No changes needed in b2.experiment.inputfile'
+        else
+          write(nout(5),'(a)') trim(new_filename)
+          write(*,*) 'Writing ',trim(new_filename)
+          call convert_experiment_input(new_filename, ns, is1)
+        endif
+      endif
 
 *  ..write new b2.transport_models_save.parameters
       filename='b2.transport_models_save.parameters'
