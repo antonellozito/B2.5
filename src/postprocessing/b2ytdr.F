@@ -185,6 +185,7 @@ c 2002-09-11: logic revised
       integer transport_namelist, transport_inputfile
       integer atomic_physics_rescale_flag, reset_iter
       integer ismain, ismain0, isfb, is_previous, iFb, ifb1, nfb1
+      integer nfbsurf, nfbstra
       integer nsmin, nsmax, ns1min, ns1max
       integer sput_phys_col, sput_phys_model, refl_model
       integer iy_nocoreExB, bc_type16_ref, bc_type20_ref, bc_type21_ref
@@ -312,7 +313,8 @@ c 2002-09-11: logic revised
       integer, allocatable :: fb_actuator1(:),
      1  fb_type1(:), fb_rescale_option1(:),
      2  fb_reg1(:), fb_regp1(:,:), fb_reg_par1(:,:),
-     4  fb_ib1(:), fb_istra1(:), fb_species1(:)
+     4  fb_ib1(:), fb_istra1(:), fb_species1(:),
+     5  fb_surf1(:), fb_surfp1(:,:), fb_stra1(:), fb_strap1(:,:)
       integer, allocatable :: l_h_mol1(:,:)
       integer, allocatable :: sps_sgrp1(:)
       integer, allocatable :: nrelax_sni1(:), nrelax_smo1(:),
@@ -11858,8 +11860,7 @@ cxpb as they no longer necessarily point to the same species
         end do
 #endif
         nfb1 = 0
-        fb_reg1 = 0
-        fb_regp1 = 0
+        is_previous = 0
         do iFb = 1, nFb
           if (is1(fb_species(iFb)).ne.-1 .or.
      .        fb_actuator(iFb).eq.1) nfb1=nfb1+1
@@ -11873,6 +11874,18 @@ cxpb as they no longer necessarily point to the same species
         allocate(fb_regp1(1:nfb1,2))
         allocate(fb_reg_par1(1:nfb1,2))
         allocate(fb_istra1(1:nfb1))
+        allocate(fb_surf1(nMxFbReg))
+        allocate(fb_surfp1(1:nfb1,2))
+        allocate(fb_stra1(nMxFbReg))
+        allocate(fb_strap1(1:nfb1,2))
+        fb_reg1 = 0
+        fb_regp1 = 0
+        fb_surf1 = 0
+        fb_surfp1 = 0
+        fb_stra1 = 0
+        fb_strap1 = 0
+        nfbsurf = 0
+        nfbstra = 0
         allocate(fb_ib1(1:nfb1))
         allocate(fb_species1(1:nfb1))
         allocate(fb_alpha1(1:nfb1))
@@ -11896,7 +11909,7 @@ cxpb as they no longer necessarily point to the same species
             if (maxval(fb_reg).gt.0) then
               if (fb_regp(iFb,2).gt.0) then
                 fb_regp1(ifb1,2) = fb_regp(iFb,2)
-                if (ifb1.eq.1) then
+                if (is_previous.eq.0) then
                   fb_regp1(ifb1,1) = 1
                 else
                   fb_regp1(ifb1,1) =
@@ -11906,10 +11919,53 @@ cxpb as they no longer necessarily point to the same species
      .                  fb_regp1(ifb1,1)+fb_regp1(ifb1,2)-1) =
      .           fb_reg(fb_regp(iFb,1):
      .                  fb_regp(iFb,1)+fb_regp(iFb,2)-1)
+                is_previous = ifb1
               end if
-              is_previous = ifb1
             end if
-            fb_istra1(ifb1) = istra1(fb_istra(iFb))
+            fb_istra1(ifb1) = 0
+            if (fb_istra(iFb).gt.0)
+     .       fb_istra1(ifb1) = istra1(fb_istra(iFb))
+*   ..list of pumping surfaces: the numbers of Eirene do not change
+            if (fb_surfp(iFb,2).gt.0) then
+              fb_surfp1(ifb1,1) = nfbsurf + 1
+              fb_surfp1(ifb1,2) = fb_surfp(iFb,2)
+              do i = 1, fb_surfp(iFb,2)
+                nfbsurf = nfbsurf + 1
+                fb_surf1(nfbsurf) = fb_surf(fb_surfp(iFb,1)+i-1)
+              end do
+            end if
+*   ..list of puff strata: new numbers, without the strata left out
+            if (fb_strap(iFb,2).gt.0) then
+              fb_strap1(ifb1,1) = nfbstra + 1
+              do i = 1, fb_strap(iFb,2)
+                ib = istra1(fb_stra(fb_strap(iFb,1)+i-1))
+                if (ib.le.0) cycle
+                nfbstra = nfbstra + 1
+                fb_stra1(nfbstra) = ib
+                fb_strap1(ifb1,2) = fb_strap1(ifb1,2) + 1
+              end do
+              if (fb_strap1(ifb1,2).eq.0) fb_strap1(ifb1,1) = 0
+            end if
+            if (fb_type(iFb).eq.28 .and. .not.same_grid) then
+              write(*,*) 'Warning! Check FB_REG in ',trim(new_filename),
+     &         ': it holds triangles of the old grid (FB_TYPE = 28)'
+            end if
+            if (fb_type(iFb).eq.30 .and. fb_regp(iFb,2).gt.0 .and.
+     &       .not.same_grid) then
+              write(*,*) 'Warning! Check FB_REG in ',trim(new_filename),
+     &         ': it holds cells of the old grid (FB_TYPE = 30)'
+            end if
+*   ..one ion species: it can be left out or belong to another bundle
+            if (fb_type(iFb).eq.29 .or. fb_type(iFb).eq.30) then
+              is = is1(fb_species(iFb))
+              todo = is.eq.-1
+              if (.not.todo) todo =
+     &         nint(zamin1(is)).ne.nint(zamin(fb_species(iFb))) .or.
+     &         nint(zamax1(is)).ne.nint(zamax(fb_species(iFb)))
+              if (todo) write(*,*) 'Warning! Check FB_SPECIES in ',
+     &         trim(new_filename),': the charge state ',
+     &         'of the old one is not a species of its own any more'
+            end if
             fb_ib1(ifb1) = fb_ib(iFb)
             if (fb_ib1(ifb1).lt.0 .and. fb_actuator1(ifb1).ne.8) then
               fb_ib1(ifb1) = -1-DEF_NSTS
@@ -11957,6 +12013,18 @@ cxpb as they no longer necessarily point to the same species
         end if
         if (maxval(fb_istra1(1:nfb1)).gt.0)
      >   write(99,hlp_frm) 'FB_ISTRA=',fb_istra1(1:nfb1)
+        if (nfbsurf.gt.0) then
+          write(99,hlp_frm) 'FB_SURFP(1,1)=',fb_surfp1(1:nfb1,1)
+          write(99,hlp_frm) 'FB_SURFP(1,2)=',fb_surfp1(1:nfb1,2)
+          write(99,'(1x,a,(10(1x,i5,'','')))')
+     .     'FB_SURF=',fb_surf1(1:nfbsurf)
+        end if
+        if (nfbstra.gt.0) then
+          write(99,hlp_frm) 'FB_STRAP(1,1)=',fb_strap1(1:nfb1,1)
+          write(99,hlp_frm) 'FB_STRAP(1,2)=',fb_strap1(1:nfb1,2)
+          write(99,'(1x,a,(10(1x,i5,'','')))')
+     .     'FB_STRA=',fb_stra1(1:nfbstra)
+        end if
         write(hlp_frm,'(a,i2,a)')
      .   '(1x,a,t20,1p,',nfb1,'(1x,g10.3,'',''))'
         if (maxval(fb_target1(1:nfb1)).gt.0.0_R8)
@@ -11983,11 +12051,11 @@ cxpb as they no longer necessarily point to the same species
      >   write(99,hlp_frm) 'FB_TYPE_INVERSE=',fb_type_inverse1(1:nfb1)
         if (maxval(fb_reg1).gt.0) then
           write(hlp_frm,'(a,i4,a)')
-     .     '(1x,a,',fb_regp(is_previous,1)+fb_regp(is_previous,2)-1,
+     .     '(1x,a,',fb_regp1(is_previous,1)+fb_regp1(is_previous,2)-1,
      .     '(1x,i5,'',''))'
           write(99,hlp_frm)
-     .     'FB_REG=',fb_reg1(1:fb_regp(is_previous,1)+
-     .                         fb_regp(is_previous,2)-1)
+     .     'FB_REG=',fb_reg1(1:fb_regp1(is_previous,1)+
+     .                         fb_regp1(is_previous,2)-1)
         end if
         write(99,'(a1)') '/'
         close(99)
@@ -12000,6 +12068,10 @@ cxpb as they no longer necessarily point to the same species
         deallocate(fb_regp1)
         deallocate(fb_reg_par1)
         deallocate(fb_istra1)
+        deallocate(fb_surf1)
+        deallocate(fb_surfp1)
+        deallocate(fb_stra1)
+        deallocate(fb_strap1)
         deallocate(fb_ib1)
         deallocate(fb_species1)
         deallocate(fb_alpha1)

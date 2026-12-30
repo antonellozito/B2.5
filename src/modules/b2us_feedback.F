@@ -51,6 +51,8 @@
       integer, allocatable, save :: fbRegP(:,:) ! (nFb,2) pointing for each feedback to the first index in the fbReg list, and its number of CVs or faces
       integer, allocatable, save :: fbReg(:)  !         listing for each feedback the cells or faces
       integer, save :: nfbreg = 0, nfb = 0
+      real (kind=R8), allocatable, save :: fbStraFr(:)  ! share of each stratum of fb_stra in the total gas puff of its feedback
+      real (kind=R8), allocatable, save :: fbRecyct(:,:) ! recyct of the Eirene input file, before any feedback
 *   ..namelists
 ! csc new namelist merging all feedback schemes
       real (kind=R8), save ::
@@ -67,7 +69,9 @@
      & fb_species(DEF_NATM) = 0, fb_ib(DEF_NATM) = -1-DEF_NSTS,
      & fb_type(DEF_NATM) = 0, fb_rescale_option(DEF_NATM) = 0,
      & fb_actuator(DEF_NATM) = 0, fb_istra(DEF_NATM) = 0,
-     & fb_reg(nMxFbReg) = 0, fb_regp(DEF_NATM,2) = 0 !these two arrays have same meaning as fbreg and fbregp above but are needed for conversion and namelist
+     & fb_reg(nMxFbReg) = 0, fb_regp(DEF_NATM,2) = 0, !these two arrays have same meaning as fbreg and fbregp above but are needed for conversion and namelist
+     & fb_surf(nMxFbReg) = 0, fb_surfp(DEF_NATM,2) = 0, !list of Eirene surfaces for the pump, and first index and number of surfaces for each feedback
+     & fb_stra(nMxFbReg) = 0, fb_strap(DEF_NATM,2) = 0  !list of Eirene strata for the gas puff, and first index and number of strata for each feedback
       logical, save :: fb_type_inverse(DEF_NATM) = .false.
 
 ! csc old switches
@@ -120,7 +124,8 @@
      & fb_ib, fb_species, fb_type_inverse,
      & fb_puff_min, fb_puff_max,
      & fb_overshoot, fb_reg, fb_regp,
-     & fb_reg_par, fb_istra
+     & fb_reg_par, fb_istra,
+     & fb_surf, fb_surfp, fb_stra, fb_strap
       data
      & feedback_namelist_used/.false./, feedback_read/.false./,
      & control_read/.false./
@@ -753,6 +758,7 @@ cxpb size is changed in b2mod_dimensions
       call xertst(nFb.le.DEF_NATM,
      & 'b2us_feedback: increase size of DEF_NATM')
 
+      call check_fb_lists(ns, switch, mpg)
       do ifb = 1, nFb
         if(fb_actuator(ifb).ne.1.or.switch%use_eirene.eq.0) cycle
         if(fb_istra(ifb).gt.0) then
@@ -799,6 +805,7 @@ cxpb size is changed in b2mod_dimensions
      .    fb_ib(iFb).eq.(-1-DEF_NSTS))) .or.
      .   (fb_actuator(iFb).eq.8.and.
      .    ((abs(fb_ib(iFb)).le.nsts.and.switch%use_eirene.ne.0).or.
+     .     fb_surfp(iFb,2).gt.0.or.
      .     (0.le.fb_ib(iFb).and.fb_ib(iFb).le.nbc.and.
      .      switch%use_eirene.eq.0))),
      .   'faulty parameter fb_ib!')
@@ -836,7 +843,8 @@ cxpb size is changed in b2mod_dimensions
      &         ((fb_type(ifb).eq.1).or.(fb_type(ifb).eq.4).or.
      &          (fb_type(ifb).eq.5).or.(fb_type(ifb).eq.7).or.
      &          (fb_type(ifb).eq.8).or.(fb_type(ifb).eq.17).or.
-     &          (fb_type(ifb).eq.22).or.(fb_type(ifb).eq.27)) )
+     &          (fb_type(ifb).eq.22).or.(fb_type(ifb).eq.27).or.
+     &          (fb_type(ifb).ge.28)) )
      &          call xerrab('init_feedback:'//
      &      ' set of feedbacks cannot be applied multiple times')
         enddo
@@ -887,7 +895,8 @@ cxpb size is changed in b2mod_dimensions
      &       bccon(fb_species(ifb),fb_ib(ifb)) .eq. 28
           end if
           if (fb_actuator(ifb).eq.8 .and. .not.valid) then !pump albedo
-            valid = fb_ib(ifb).ge.-nsts .and. fb_ib(ifb).le.nbc
+            valid = (fb_ib(ifb).ge.-nsts .and. fb_ib(ifb).le.nbc) .or.
+     &       fb_surfp(ifb,2).gt.0
           end if
           consistent = consistent .and. valid
         end if
@@ -918,7 +927,7 @@ cxpb size is changed in b2mod_dimensions
      . 'feedback scheme not consistent with B.C.''s!')
 
       if (.not.feedback_allocated) then
-        allocate(fbRegP(nFb,2),fbReg(nMxFbReg))
+        allocate(fbRegP(nFb,2),fbReg(nMxFbReg+nFb*mpg%nCi))
         feedback_allocated = .true.
       endif
 
@@ -957,6 +966,7 @@ cxpb size is changed in b2mod_dimensions
      &        ' in fb_reg_par for fb_type = 6, 7, 10 to 13, or 15')
             ! check if same region/boundary has already been done
             do ifbb = 1, ifb-1
+              if (fb_type(ifbb).eq.30) cycle
               if (fb_reg_par(ifb,1).eq.fb_reg_par(ifbb,1) .and.
      &            fb_reg_par(ifb,2).eq.fb_reg_par(ifbb,2)) then
                 fbRegP(ifb,:) = fbRegP(ifbb,:)
@@ -977,6 +987,7 @@ cxpb size is changed in b2mod_dimensions
      &        ' in fb_reg_par for fb_type = 1, 2, 5, or 8')
             ! check if same region/boundary has already been done
             do ifbb = 1, ifb-1
+              if (fb_type(ifbb).eq.30) cycle
               if (fb_reg_par(ifb,1).eq.fb_reg_par(ifbb,1)
      &         .and.fb_reg_par(ifb,2).eq.fb_reg_par(ifbb,2)) then
                 fbRegP(ifb,:) = fbRegP(ifbb,:)
@@ -985,8 +996,15 @@ cxpb size is changed in b2mod_dimensions
             end do
             if (done) cycle
             fbRegP(ifb,1) = ifbreg
-            call do_volumes(nFc, mpg, ifb, ifbreg)
+            call do_volumes(mpg%nCv, mpg, ifb, ifbreg)
             fbRegP(ifb,2) = ifbreg - fbRegP(ifb,1)
+          endif
+          if (fb_type(ifb).eq.30 .and. .not.done) then
+            fbRegP(ifb,1) = ifbreg
+            call do_volumes(mpg%nCi, mpg, ifb, ifbreg)
+            fbRegP(ifb,2) = ifbreg - fbRegP(ifb,1)
+            call xertst(fbRegP(ifb,2).gt.0,
+     &       'No cells in the regions of fb_reg_par!')
           endif
         end do
       endif
@@ -995,6 +1013,131 @@ cxpb size is changed in b2mod_dimensions
       call subend()
       return
       end subroutine init_feedback
+
+      subroutine check_fb_lists(ns, switch, mpg)
+*   ..checks of the feedbacks on one ion species and of the lists of
+*     triangles, cells, puff strata and pumping surfaces
+      implicit none
+      integer, intent (in) :: ns
+      type (switches), intent (in) :: switch
+      type (mapping), intent (in) :: mpg
+      integer :: ifb, k, k1, k2, istra, iatm
+      real (kind=R8) :: puff
+
+      do ifb = 1, nFb
+        if (fb_type(ifb).lt.28 .and. all(fb_strap(ifb,1:2).eq.0) .and.
+     &      all(fb_surfp(ifb,1:2).eq.0)) cycle
+        call xertst(0.le.fb_species(ifb).and.fb_species(ifb).lt.ns,
+     &   'faulty parameter fb_species!')
+        iatm = b2espcr(fb_species(ifb))
+        if (fb_type(ifb).eq.28) then
+          call xertst(switch%use_eirene.ne.0,
+     &     'fb_type = 28 can only be used with Eirene!')
+          call xertst(fb_regp(ifb,1).gt.0.and.fb_regp(ifb,2).gt.0,
+     &     'fb_type = 28 needs the triangles in fb_reg and fb_regp!')
+          k1 = fb_regp(ifb,1)
+          k2 = k1 + fb_regp(ifb,2) - 1
+          call xertst(k2.le.nMxFbReg, 'faulty parameters fb_regp!')
+          call xertst(minval(fb_reg(k1:k2)).gt.0,
+     &     'faulty number of a triangle in fb_reg!')
+        end if
+        if (fb_type(ifb).eq.29 .or. fb_type(ifb).eq.30)
+     &   call xertst(.not.is_neutral(fb_species(ifb)),
+     &    'fb_type = 29 and 30 need an ion in fb_species!')
+        if (fb_type(ifb).eq.30) then
+          call xertst(fb_regp(ifb,2).gt.0.or.fb_reg_par(ifb,1).gt.0,
+     &     'fb_type = 30 needs the cells in fb_reg or fb_reg_par!')
+          if (fb_regp(ifb,2).gt.0) then
+            k1 = fb_regp(ifb,1)
+            k2 = k1 + fb_regp(ifb,2) - 1
+            call xertst(0.lt.k1.and.k2.le.nMxFbReg,
+     &       'faulty parameters fb_regp!')
+            call xertst(minval(fb_reg(k1:k2)).gt.0.and.
+     &       maxval(fb_reg(k1:k2)).le.mpg%nCi,
+     &       'faulty number of a cell in fb_reg!')
+          end if
+        end if
+
+*   ..the only puff stratum of this species, if none is given
+        if (fb_type(ifb).ge.28.and.fb_actuator(ifb).eq.1.and.
+     &   switch%use_eirene.ne.0.and.fb_istra(ifb).le.0.and.
+     &   fb_strap(ifb,2).eq.0) then
+          k = 0
+          do istra = 1, nstrat
+            if (crcstra(istra).ne.'C') cycle
+            if (.not.is_puff_of(istra,iatm)) cycle
+            k = k + 1
+            fb_istra(ifb) = istra
+          end do
+          call xertst(k.gt.0, 'No puff stratum for this species!')
+          call xertst(k.eq.1,
+     &     'Several puff strata for this species: '//
+     &     'give fb_istra or fb_stra!')
+        end if
+
+        call xertst(0.le.fb_strap(ifb,1).and.0.le.fb_strap(ifb,2),
+     &   'faulty parameters fb_strap!')
+        if (fb_strap(ifb,2).gt.0.and.fb_actuator(ifb).ne.0) then
+          call xertst(fb_actuator(ifb).eq.1.and.
+     &     switch%use_eirene.ne.0,
+     &     'fb_stra can only be used with fb_actuator = 1 and Eirene!')
+          call xertst(fb_istra(ifb).le.0,
+     &     'Give either fb_istra or fb_stra, not both!')
+          k1 = fb_strap(ifb,1)
+          k2 = k1 + fb_strap(ifb,2) - 1
+          call xertst(0.lt.k1.and.k2.le.nMxFbReg,
+     &     'faulty parameters fb_strap!')
+          puff = 0.0_R8
+          do k = k1, k2
+            istra = fb_stra(k)
+            call xertst(0.lt.istra.and.istra.le.nstrat,
+     &       'faulty number of a stratum in fb_stra!')
+            call xertst(crcstra(istra).eq.'C',
+     &       'A stratum of fb_stra is not a puff stratum!')
+            call xertst(count(fb_stra(k1:k2).eq.istra).eq.1,
+     &       'A stratum is given twice in fb_stra!')
+            call xertst(is_puff_of(istra,iatm),
+     &       'A stratum of fb_stra does not puff this species!')
+            puff = puff + userfluxparm(istra,1)
+          end do
+          call xertst(puff.gt.0.0_R8,
+     &     'The strata of fb_stra have no gas puff in userfluxparm!')
+          if (.not.allocated(fbStraFr)) then
+            allocate(fbStraFr(nMxFbReg))
+            fbStraFr = 0.0_R8
+          end if
+          do k = k1, k2
+            fbStraFr(k) = userfluxparm(fb_stra(k),1)/puff
+          end do
+          fb_istra(ifb) = fb_stra(k1)
+        end if
+
+        call xertst(0.le.fb_surfp(ifb,1).and.0.le.fb_surfp(ifb,2),
+     &   'faulty parameters fb_surfp!')
+        if (fb_surfp(ifb,2).gt.0.and.fb_actuator(ifb).ne.0) then
+          call xertst(fb_actuator(ifb).eq.8.and.
+     &     switch%use_eirene.ne.0,
+     &     'fb_surf can only be used with fb_actuator = 8 and Eirene!')
+          call xertst(fb_ib(ifb).eq.-1-DEF_NSTS,
+     &     'Give either fb_ib or fb_surf, not both!')
+          call xertst(fb_rescale_option(ifb).le.3.or.
+     &     fb_rescale_option(ifb).eq.7,
+     &     'fb_surf needs fb_rescale_option = 1, 2, 3 or 7!')
+          k1 = fb_surfp(ifb,1)
+          k2 = k1 + fb_surfp(ifb,2) - 1
+          call xertst(0.lt.k1.and.k2.le.nMxFbReg,
+     &     'faulty parameters fb_surfp!')
+          do k = k1, k2
+            call xertst(fb_surf(k).ne.0.and.fb_surf(k).ge.-nsts,
+     &       'faulty number of a surface in fb_surf!')
+            call xertst(count(fb_surf(k1:k2).eq.fb_surf(k)).eq.1,
+     &       'A surface is given twice in fb_surf!')
+          end do
+        end if
+      end do
+
+      return
+      end subroutine check_fb_lists
 
       subroutine compute_feedback(nCv, nFc, ns, ismain,
      &  switch, geo, mpg, pl, dv, rt, sr, srw, psnc, psnl, main_call)
@@ -1016,8 +1159,11 @@ cxpb size is changed in b2mod_dimensions
      & is_end, iss, ibc, istra, i, j, k, l, ic, iFs, iatm, imol
       real (kind=R8) :: sna_pump, sna_puff, sna_core
       integer, save :: ncall = 0
+      integer, save :: ncall_main = 0 ! main calls, counted as in eirene_mc
+      integer :: iact
       real (kind=R8) :: sum_e, total_flux, vol_feedback, sum_s,
      & t0, t1, zaf
+      character*20 :: ion_name
       real (kind=R8), external :: intface_s
 
       call subini ('compute_feedback')
@@ -1040,6 +1186,9 @@ cxpb size is changed in b2mod_dimensions
 ! 2/ compare this with the reference value and calculate a change
 ! 3/ apply this in some way based on "fb_actuator"
 
+#if ( defined(B25_EIRENE) && !defined(SOLPS4_3) )
+        if (ncall_main.gt.0) call store_recyct
+#endif
         do ifb = 1, nFb
           if( fb_type(ifb).gt.0 .and.
      &        fb_rescale_option(ifb).gt.0 .and.
@@ -1576,12 +1725,12 @@ cxpb size is changed in b2mod_dimensions
                 iCv = pfr_cvs(k)
                 if (switch%use_eirene.ne.0) then
                   do iatm=1,nnatmi
-                    if (latmscl(iatm).eq.fb_species(ifb)) then
+                    if (latmscl(iatm).eq.fb_element(ifb)) then
                       t0 = dab2(iCv,iatm,1)*tab2(iCv,iatm,1)
                     end if
                   end do
                   do imol=1,nnmoli
-                    if (lmolscl(imol).eq.fb_species(ifb)) then
+                    if (lmolscl(imol).eq.fb_element(ifb)) then
                       t0 = t0 + dmb2(iCv,imol,1)*tmb2(iCv,imol,1)
                     end if
                   end do
@@ -1884,7 +2033,7 @@ cxpb size is changed in b2mod_dimensions
 #ifndef SOLPS4_3
               if (switch%use_eirene.ne.0) then
                 do iatm=1,nnatmi
-                  if (latmscl(iatm).eq.fb_species(ifb)) then
+                  if (latmscl(iatm).eq.fb_element(ifb)) then
                     do iCv = 1, mpg%nCi
                       if(mpg%cvOnClosedSurface(iCv)) cycle
                       if(mpg%cvReg(iCv).eq.0) cycle
@@ -1902,6 +2051,83 @@ cxpb size is changed in b2mod_dimensions
                 enddo
               endif
 #endif
+
+            case (28) ! neutral pressure on a list of Eirene triangles
+
+              if(ncall.eq.0) then
+                write(*,'(a,a,i3)')
+     &           'compute_feedback_type: using ',
+     &           'neutral pressure on Eirene triangles for sequence ',
+     &           b2espcr(fb_species(ifb))
+                write(*,*) fbReg(fbRegP(ifb,1):
+     &                           fbRegP(ifb,1)+fbRegP(ifb,2)-1)
+              endif
+
+              fb_current(ifb) = 0.0_R8
+              is_start=-1
+              is_end=-1
+              do is=0, ns-1
+                if(b2espcr(is).eq.b2espcr(fb_species(ifb))) then
+                  if(is_start.eq.-1) is_start=is
+                  is_end=is
+                endif
+              enddo
+#if ( defined(B25_EIRENE) && !defined(SOLPS4_3) )
+              if (ncall_main.gt.0) call calc_pressure_tria(ifb,
+     &         b2espcr(fb_species(ifb)), fb_current(ifb))
+#endif
+! no action before the first call of Eirene, or without any neutral there
+              if (fb_current(ifb).le.0.0_R8)
+     &          fb_current(ifb) = fb_target(ifb)
+
+            case (29) ! density of one ion species at outer midplane
+
+              if(ncall.eq.0) then
+                call species(fb_species(ifb), ion_name, .false.)
+                write(*,'(4a)')
+     &           'compute_feedback_type: using ',
+     &           'density of',trim(ion_name),' at outer midplane'
+              endif
+
+              fb_current(ifb) = 0.5_R8 *
+     &         (pl%na(omp(icsepomp-1),fb_species(ifb))+
+     &          pl%na(omp(icsepomp),fb_species(ifb)))
+              is_start=-1
+              is_end=-1
+              do is=0, ns-1
+                if(b2espcr(is).eq.b2espcr(fb_species(ifb))) then
+                  if(is_start.eq.-1) is_start=is
+                  is_end=is
+                endif
+              enddo
+
+            case (30) ! local density of one ion species
+
+              if(ncall.eq.0) then
+                call species(fb_species(ifb), ion_name, .false.)
+                write(*,'(4a,i6,a)')
+     &           'compute_feedback_type: using ',
+     &           'local density of',trim(ion_name),' in',
+     &            fbRegP(ifb,2),' cells'
+              endif
+
+              fb_current(ifb) = 0.0_R8
+              vol_feedback = 0.0_R8
+              do i = fbRegP(ifb,1), fbRegP(ifb,1)+fbRegP(ifb,2)-1
+                iCv = fbReg(i)
+                fb_current(ifb) = fb_current(ifb) +
+     &           pl%na(iCv,fb_species(ifb)) * geo%cvVol(iCv)
+                vol_feedback = vol_feedback + geo%cvVol(iCv)
+              enddo
+              fb_current(ifb) = fb_current(ifb) / vol_feedback
+              is_start=-1
+              is_end=-1
+              do is=0, ns-1
+                if(b2espcr(is).eq.b2espcr(fb_species(ifb))) then
+                  if(is_start.eq.-1) is_start=is
+                  is_end=is
+                endif
+              enddo
 
             case default
                write(*,*) 'fb_type not coded ',
@@ -2092,7 +2318,7 @@ cxpb size is changed in b2mod_dimensions
 #ifndef SOLPS4_3
                 if (switch%use_eirene.ne.0) then
                   do iatm=1,nnatmi
-                    if (latmscl(iatm).eq.fb_species(ifb)) then
+                    if (latmscl(iatm).eq.fb_element(ifb)) then
                       do iCv = 1, mpg%nCi
                         if(mpg%cvOnClosedSurface(iCv)) cycle
                         if(mpg%cvReg(iCv).eq.0) cycle
@@ -2167,7 +2393,7 @@ cxpb size is changed in b2mod_dimensions
                   sna_puff = 0.0_R8
                   do istra=1,mpg%nRc
                     if (crcstra(istra).ne.'C') cycle
-                    if (istra.eq.fb_istra(ifb)) cycle
+                    if (is_fb_puff(ifb,istra)) cycle
                     if (species_start(fb_istra(ifb)).ne.
      &                  species_start(istra)) cycle
                     sna_puff = sna_puff + userfluxparm(istra,1)
@@ -2196,7 +2422,9 @@ cxpb size is changed in b2mod_dimensions
 
 ! phase 3:
 
-            select case(fb_actuator(ifb))
+            iact = fb_actuator(ifb)
+            if (iact.eq.8.and.fb_surfp(ifb,2).gt.0) iact = -8
+            select case(iact)
 
             case (0) ! no action
 
@@ -2222,6 +2450,13 @@ cxpb size is changed in b2mod_dimensions
                     write(*,*) 'Warning!  ','The gas puff was ',
      .               'started with an initial rate of 1e18!'
                   endif
+                else if (fb_strap(ifb,2).gt.0) then
+                  saved_fb_actuator(ifb) = 0.0_R8
+                  do k = fb_strap(ifb,1),
+     &                   fb_strap(ifb,1)+fb_strap(ifb,2)-1
+                    saved_fb_actuator(ifb) = saved_fb_actuator(ifb) +
+     &               userfluxparm(fb_stra(k),1)
+                  enddo
                 else if (userfluxparm(fb_istra(ifb),1).gt.0.0_R8) then
                   saved_fb_actuator(ifb) =
      &             userfluxparm(fb_istra(ifb),1)
@@ -2262,13 +2497,13 @@ cxpb size is changed in b2mod_dimensions
                 if (switch%use_eirene.eq.0) then
                   conpar(is_start,fb_ib(ifb),1) = 0.0_R8
                 else
-                  userfluxparm(fb_istra(ifb),1) = 0.0_R8
+                  call set_fb_puff(ifb, 0.0_R8)
                 endif
               else
                 if (switch%use_eirene.eq.0) then
                   conpar(is_start,fb_ib(ifb),1) = saved_fb_actuator(ifb)
                 else
-                  userfluxparm(fb_istra(ifb),1) = saved_fb_actuator(ifb)
+                  call set_fb_puff(ifb, saved_fb_actuator(ifb))
                 endif
               endif
 
@@ -2519,7 +2754,7 @@ cxpb size is changed in b2mod_dimensions
 #ifdef B25_EIRENE
                 else
                   call calc_puff_pump(switch, ns, mpg, nCv, dv,
-     &             fb_species(ifb), sna_pump, sna_puff, sna_core)
+     &             fb_element(ifb), sna_pump, sna_puff, sna_core)
                   if (mod(ncall,eirene_mod).eq.0 .and.
      &                ncall.gt.eirene_mod) then
                     t0 = 1.0_R8/fb_rescale(ifb) * (sna_puff+sna_core)
@@ -2581,6 +2816,42 @@ cxpb size is changed in b2mod_dimensions
                 endif
               endif
 
+            case (-8) ! pump at a list of Eirene surfaces
+
+#if ( defined(B25_EIRENE) && !defined(SOLPS4_3) )
+              if(ncall.eq.0) then
+                write(*,'(a,a,i3,a)')
+     &           'compute_feedback_actuator: using ',
+     &           'gas pump for isonuclear sequence ',
+     &            b2espcr(fb_species(ifb)),' at the Eirene surfaces'
+                write(*,*) fb_surf(fb_surfp(ifb,1):
+     &                             fb_surfp(ifb,1)+fb_surfp(ifb,2)-1)
+                if (saved_fb_actuator(ifb).le.0.0_R8)
+     &            saved_fb_actuator(ifb) = 1.0_R8
+              endif
+
+! the factor changes once per call of Eirene, with the pumped flux that belongs to it
+              if (main_call.and.ncall_main.gt.0) then
+                if (mod(ncall_main,eirene_mod).eq.0) then
+                  if (ncall_main.gt.eirene_mod) then
+                    call calc_puff_pump_surf(switch, ns, mpg, nCv, dv,
+     &               ifb, sna_pump, sna_puff, sna_core)
+                    t0 = 1.0_R8/fb_rescale(ifb)
+                    if (sna_pump.gt.0.0_R8 .and.
+     &                  sna_puff+sna_core.gt.0.0_R8)
+     &                t0 = t0 * (sna_puff+sna_core)/sna_pump
+                    saved_fb_actuator(ifb) = saved_fb_actuator(ifb)*t0
+                  endif
+                  saved_fb_actuator(ifb) =
+     &             max(fb_puff_min(ifb),saved_fb_actuator(ifb))
+                  if (fb_puff_max(ifb).gt.0.0_R8)
+     &              saved_fb_actuator(ifb) =
+     &               min(fb_puff_max(ifb),saved_fb_actuator(ifb))
+                  call eirene_recyct_scale(ifb, saved_fb_actuator(ifb))
+                endif
+              endif
+#endif
+
             case default
               write(*,*) 'fb_actuator not coded ',
      &          fb_type(ifb)
@@ -2611,6 +2882,7 @@ cxpb size is changed in b2mod_dimensions
       endif
 
 
+      if (main_call.or.ncall.eq.0) ncall_main = ncall_main + 1
       ncall = ncall + 1
       call subend ()
       return
@@ -2622,7 +2894,73 @@ cxpb size is changed in b2mod_dimensions
         deallocate(fbRegP,fbReg)
         feedback_allocated = .false.
       endif
+      if (allocated(fbStraFr)) deallocate(fbStraFr)
+      if (allocated(fbRecyct)) deallocate(fbRecyct)
       end subroutine dealloc_feedback
+
+      integer function fb_element(ifb)
+*   ..isonuclear sequence for the neutrals of Eirene; without the newer
+*     inputs it is fb_species itself, as in all older cases
+      implicit none
+      integer, intent (in) :: ifb
+
+      if (fb_type(ifb).ge.28 .or. fb_strap(ifb,2).gt.0 .or.
+     &    fb_surfp(ifb,2).gt.0) then
+        fb_element = b2espcr(fb_species(ifb))
+      else
+        fb_element = fb_species(ifb)
+      endif
+
+      return
+      end function fb_element
+
+      logical function is_puff_of(istra, ispecies)
+*   ..true if the stratum istra puffs this isonuclear sequence
+      implicit none
+      integer, intent (in) :: istra, ispecies
+      integer :: is
+
+      is_puff_of = .false.
+      do is = species_start(istra), species_end(istra)
+        is_puff_of = is_puff_of .or. b2espcr(is).eq.ispecies
+      end do
+
+      return
+      end function is_puff_of
+
+      logical function is_fb_puff(ifb, istra)
+*   ..true if the feedback ifb changes the gas puff of the stratum istra
+      implicit none
+      integer, intent (in) :: ifb, istra
+
+      if (fb_strap(ifb,2).gt.0) then
+        is_fb_puff = any(fb_stra(fb_strap(ifb,1):
+     &   fb_strap(ifb,1)+fb_strap(ifb,2)-1).eq.istra)
+      else
+        is_fb_puff = istra.eq.fb_istra(ifb)
+      endif
+
+      return
+      end function is_fb_puff
+
+      subroutine set_fb_puff(ifb, puff)
+*   ..sets the gas puff of the feedback ifb; the strata of a list keep
+*     their shares in the total of b2.neutrals.parameters
+      implicit none
+      integer, intent (in) :: ifb
+      real (kind=R8), intent (in) :: puff
+      integer :: k
+
+      if (fb_strap(ifb,2).gt.0) then
+        do k = fb_strap(ifb,1), fb_strap(ifb,1)+fb_strap(ifb,2)-1
+          userfluxparm(fb_stra(k),1) = puff*fbStraFr(k)
+        end do
+      else
+        userfluxparm(fb_istra(ifb),1) = puff
+      endif
+
+      return
+      end subroutine set_fb_puff
 
       subroutine do_faces(nFc,mpg,ifb,ifbreg)
       implicit none
@@ -3020,6 +3358,249 @@ cxpb size is changed in b2mod_dimensions
      &   " Check the FB_IB!")
       return
       end subroutine eirene_recyct_update
+#endif
+
+#if ( defined(B25_EIRENE) && !defined(SOLPS4_3) )
+      subroutine calc_pressure_tria(ifb, ispecies, pressure)
+*   ..pressure (Pa) of the atoms and molecules of an isonuclear sequence:
+*     mean over the triangles of fbReg, weighted with their volumes
+      use eirmod_cestim            ! IGNORE
+     & , only : edena, edenm, ledena, ledenm
+      use eirmod_cgeom             ! IGNORE
+     & , only : ncltal
+      use eirmod_comusr            ! IGNORE
+     & , only : vol
+      use eirmod_ctrig             ! IGNORE
+     & , only : ntrii
+      implicit none
+      integer, intent (in) :: ifb, ispecies
+      real (kind=R8), intent (out) :: pressure
+      integer :: k, itri, icell, iatm, imol
+      real (kind=R8) :: edens, voltri
+
+      call xertst(ledena.and.(ledenm.or.nnmoli.eq.0),
+     & 'fb_type = 28 needs the energy density tallies of Eirene!')
+      pressure = 0.0_R8
+      voltri = 0.0_R8
+      do k = fbRegP(ifb,1), fbRegP(ifb,1)+fbRegP(ifb,2)-1
+        itri = fbReg(k)
+        call xertst(itri.le.ntrii,
+     &   'faulty number of a triangle in fb_reg!')
+        icell = ncltal(itri) ! a triangle in the B2.5 grid has the data of its cell
+        edens = 0.0_R8
+        do iatm = 1, nnatmi
+          if (latmscl(iatm).eq.ispecies)
+     &      edens = edens + edena(iatm,icell)
+        end do
+        do imol = 1, nnmoli
+          if (lmolscl(imol).eq.ispecies)
+     &      edens = edens + edenm(imol,icell)
+        end do
+        pressure = pressure + edens*vol(itri)
+        voltri = voltri + vol(itri)
+      end do
+      pressure = pressure/voltri*2.0_R8/3.0_R8*1.0e6_R8*qe
+
+      return
+      end subroutine calc_pressure_tria
+
+      subroutine store_recyct
+*   ..keeps the absorption of the Eirene input file for the pumps with a
+*     list of surfaces, before any feedback changes it
+      use eirmod_clgin             ! IGNORE
+     & , only : recyct
+      use eirmod_parmmod           ! IGNORE
+     & , only : nspz, nlimps
+      implicit none
+
+      if (allocated(fbRecyct)) return
+      if (maxval(fb_surfp(1:nFb,2)).le.0) return
+      allocate(fbRecyct(nspz,0:nlimps))
+      fbRecyct = recyct
+
+      return
+      end subroutine store_recyct
+
+      subroutine eirene_surfaces(ifb, n, ieir)
+*   ..indices in Eirene of the surfaces in the list of the feedback ifb:
+*     additional surface for a positive number of fb_surf, non-default
+*     standard surface for a negative one
+      use eirmod_parmmod           ! IGNORE
+     & , only : nlim
+      implicit none
+      integer, intent (in) :: ifb
+      integer, intent (out) :: n, ieir(nMxFbReg)
+      integer :: k, isurf
+
+      n = fb_surfp(ifb,2)
+      ieir = 0
+      do k = 1, n
+        isurf = fb_surf(fb_surfp(ifb,1)+k-1)
+        call xertst(isurf.le.nnlimi.and.-isurf.le.nnstsi,
+     &   'faulty number of a surface in fb_surf!')
+        ieir(k) = merge(isurf, nlim-isurf, isurf.gt.0)
+      end do
+
+      return
+      end subroutine eirene_surfaces
+
+      subroutine calc_puff_pump_surf(switch, ns, mpg, nCv, dv, ifb,
+     & sna_pump, sna_puff, sna_core)
+*   ..particle balance of the isonuclear sequence of a pump with a list of
+*     surfaces: sna_pump is the flux of the atoms and molecules pumped at
+*     these surfaces, all other absorbed fluxes are subtracted from sna_puff
+      use eirmod_wneutrals         ! IGNORE
+     & , only : wlpump
+      use eirmod_cestim            ! IGNORE
+     & , only : lspump
+      use eirmod_clgin             ! IGNORE
+     & , only : nstsi
+      use eirmod_parmmod           ! IGNORE
+     & , only : nlim
+      use eirmod_comusr            ! IGNORE
+     & , only : nsph, nspa, nspam, nspami, ntime, lkindp
+      implicit none
+      type (switches), intent (in) :: switch
+      type (mapping), intent (in) :: mpg
+      type (B2Derivatives), intent (in) :: dv
+      integer, intent (in) :: ns, nCv, ifb
+      real (kind=R8), intent (out) :: sna_pump, sna_puff, sna_core
+      integer :: ispecies, ia, im, ii, ip, is, istra, isurf, iCv, iFc
+      integer :: n, ieir(nMxFbReg)
+      real (kind=R8) :: sna_other, flux, sgn
+      logical :: listed
+
+      call xertst(lspump,
+     & 'fb_surf needs the tally of the pumped fluxes of Eirene!')
+      ispecies = b2espcr(fb_species(ifb))
+      call eirene_surfaces(ifb, n, ieir)
+
+      sna_pump = 0.0_R8
+      sna_other = 0.0_R8
+      do isurf = 1, nlim+nstsi
+        if (isurf.gt.nnlimi.and.isurf.le.nlim) cycle
+        if (ntime.ge.1.and.isurf.eq.nlim+nstsi) cycle ! census of a time-dependent run
+        listed = any(ieir(1:n).eq.isurf)
+*   ..atoms and molecules
+        flux = 0.0_R8
+        do ia = 1, nnatmi
+          if (latmscl(ia).ne.ispecies) cycle
+          flux = flux + wlpump(nsph+ia,isurf)
+          do im = 1, nnmoli
+            if (mlcmp(ia,im).gt.0)
+     &        flux = flux + mlcmp(ia,im)*wlpump(nspa+im,isurf)
+          end do
+        end do
+        if (listed) then
+          sna_pump = sna_pump + flux
+        else
+          sna_other = sna_other + flux
+        end if
+*   ..test ions and bulk ions
+        do ia = 1, nnatmi
+          if (latmscl(ia).ne.ispecies) cycle
+          do ii = 1, nnioni
+            if (micmp(ia,ii).gt.0) sna_other = sna_other +
+     &       micmp(ia,ii)*wlpump(nspam+ii,isurf)
+          end do
+        end do
+        do ip = 1, nnplsi
+          if (lkindp(ip).le.0) cycle
+          if (latmscl(lkindp(ip)).eq.ispecies)
+     &      sna_other = sna_other + wlpump(nspami+ip,isurf)
+        end do
+      end do
+
+      sna_puff = 0.0_R8
+      do istra = 1, nstrat
+        if (crcstra(istra).ne.'C') cycle
+        do ia = 1, nnatmi
+          if (latmscl(ia).eq.ispecies) sna_puff = sna_puff +
+     &     userfluxparm(istra,1)*gpfc(ia,istra)
+        end do
+      end do
+
+      sna_core = 0.0_R8
+      do is = 0, ns-1
+        if (is_neutral(is) .or. b2espcr(is).ne.ispecies) cycle
+        do iCv = mpg%nCi+1, nCv
+          iFc = mpg%cvFc(mpg%cvFcP(iCv,1))
+          if (.not.core_boundary_face(mpg,iFc)) cycle
+          sgn = 1.0_R8
+          if (mpg%fcCv(iFc,2).eq.iCv) sgn = -1.0_R8
+          if (switch%mdf_fnb.ne.0) then
+            sna_core = sna_core +
+     &       sgn*(dv%fna_mdf(iFc,0,is)+dv%fna_mdf(iFc,1,is))
+          else
+            sna_core = sna_core +
+     &       sgn*(dv%fna(iFc,0,is)+dv%fna(iFc,1,is))
+          end if
+        end do
+      end do
+
+      write(*,'(a,1p,i3,4g15.6)') 'feedback_pump ', ispecies,
+     & sna_pump, sna_other, sna_puff, sna_core
+      sna_puff = sna_puff - sna_other
+
+      return
+      end subroutine calc_puff_pump_surf
+
+      subroutine eirene_recyct_scale(ifb, factor)
+*   ..multiplies the absorption coefficients of the Eirene input file by
+*     factor, at the surfaces of the feedback ifb and only for the atoms of
+*     its isonuclear sequence and the molecules that contain them. factor
+*     is reduced if an absorption coefficient would become larger than 1
+      use eirmod_clgin             ! IGNORE
+     & , only : recyct, iliin
+      use eirmod_comusr            ! IGNORE
+     & , only : nsph, nspa
+      implicit none
+      integer, intent (in) :: ifb
+      real (kind=R8), intent (inout) :: factor
+      integer :: ispecies, ia, im, i, k, isurf, n, nsurf
+      integer :: ispz(DEF_NATM+DEF_NMOL), ieir(nMxFbReg)
+      real (kind=R8) :: absmax, abs0
+
+*   ..Eirene species to be changed
+      ispecies = b2espcr(fb_species(ifb))
+      n = 0
+      do ia = 1, nnatmi
+        if (latmscl(ia).ne.ispecies) cycle
+        n = n + 1
+        ispz(n) = nsph + ia
+      end do
+      do im = 1, nnmoli
+        do ia = 1, nnatmi
+          if (latmscl(ia).ne.ispecies .or. mlcmp(ia,im).le.0) cycle
+          n = n + 1
+          ispz(n) = nspa + im
+          exit
+        end do
+      end do
+
+      call eirene_surfaces(ifb, nsurf, ieir)
+      absmax = 0.0_R8
+      do k = 1, nsurf
+        isurf = ieir(k)
+        abs0 = 1.0_R8 - minval(fbRecyct(ispz(1:n),isurf))
+        call xertst(abs0.gt.0.0_R8.and.iliin(isurf).eq.1,
+     &   'A surface of fb_surf does not absorb this species'//
+     &   ' partly in the Eirene input file!')
+        absmax = max(absmax, abs0)
+      end do
+      factor = min(factor, 1.0_R8/absmax)
+
+      do k = 1, nsurf
+        isurf = ieir(k)
+        do i = 1, n
+          abs0 = 1.0_R8 - fbRecyct(ispz(i),isurf)
+          if (abs0.gt.0.0_R8) recyct(ispz(i),isurf) =
+     &     max(0.0_R8, 1.0_R8 - factor*abs0)
+        end do
+      end do
+
+      return
+      end subroutine eirene_recyct_scale
 #endif
 
       end module b2us_feedback
