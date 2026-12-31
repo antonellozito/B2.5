@@ -8710,7 +8710,7 @@
 					Experimental radial profiles at the midplanes, whose gradients are matched by changing the anomalous transport coefficients during the run.
 					Only used if 'b2tqna_experiment_inputfile' is set to 1.
 					The fitted coefficients overwrite those of b2ah.dat, b2mn.dat, b2.transport.parameters and b2.transport.inputfile, from which they start. All other coefficients keep the values given there.
-					Only the gradients are matched, not the absolute values of the profiles, which are determined by the boundary conditions.
+					Inside the separatrix the gradients are matched, outside the separatrix the gradients divided by the local values (inverse decay lengths). The absolute values of the profiles are determined by the boundary conditions.
 					The arrays with size (4,0:NS) have the indices (IQ,IS): IQ is the fitted quantity, IS is a species index.
 					IQ=1 means electron density (in m<sup>-3</sup>). IS is any ion of the isonuclear sequence whose coefficient is changed.
 					IQ=2 means density of the ion species IS (in m<sup>-3</sup>). The coefficient of all the ions of its isonuclear sequence is changed.
@@ -8829,14 +8829,6 @@
 				<type>real array of size (4,0:NS)</type>
 				<description>
 					Relative mismatch of the gradients below which the coefficient is not changed.
-				</description>
-			</switch>
-			<switch>
-				<name>FIT_LEVEL</name>
-				<default>.true.</default>
-				<type>logical array of size (4,0:NS)</type>
-				<description>
-					If .false., only the shape of the profile is matched: the common part of the correction is not applied. To be used if the flux through the core boundary is not consistent with the experimental gradients.
 				</description>
 			</switch>
 			<switch>

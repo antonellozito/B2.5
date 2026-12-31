@@ -1,7 +1,8 @@
       module b2mod_transport_fit
 !**************************************************************************
 !*     Anomalous transport coefficients changed during the run until the  *
-!*     radial gradients at a midplane match the experimental ones         *
+!*     radial gradients (outside the separatrix: the decay lengths) at a  *
+!*     midplane match the experimental ones                               *
 !*     Inputfile: b2.experiment.inputfile                                 *
 !**************************************************************************
       use b2mod_types
@@ -35,6 +36,7 @@
         integer :: iq, is, kind, mid ! quantity, species, type of coefficient, midplane
         integer :: is1, is2          ! species whose coefficient is changed
         integer :: np                ! number of cells in the midplane list
+        integer :: isep              ! first cell of the list outside the separatrix
         integer :: nstep             ! time steps since the last change
         logical :: started, stopped
         real (kind=R8) :: cmin, cmax ! limits of the coefficient
@@ -48,6 +50,7 @@
         real (kind=R8), allocatable, dimension(:) ::
      &   r, coef, dd,                ! (np) position, coefficient, D of the pinch formula
      &   tg, g, x, dens, share,      ! (np) at the faces: target and calculated gradient, drive, density, part of the sequence
+     &   rel, val,                   ! (np) at the faces: experimental gradient divided by the value, calculated value
      &   glast                       ! (np) calculated gradient of the last change
       end type fit_data
       type (fit_data), allocatable, save :: fit(:)
@@ -58,7 +61,7 @@
      & midplane(nquant,0:nss), fit_steps
       real (kind=R8), save :: tdata(2,nexp,nquant,0:nss)
       logical, save, dimension(nquant,0:nss) ::
-     & apply_div, apply_pfr, fit_level
+     & apply_div, apply_pfr
       real (kind=R8), save, dimension(nquant,0:nss) ::
      & fit_time, fit_start, fit_rmin, fit_rmax, coeff_min, coeff_max,
      & fit_tol
@@ -66,7 +69,7 @@
      & fit_gradmin, fit_specmin, fit_driftfrac, fit_drifttime
       namelist /experiment/ ndata, tdata, coeff, midplane,
      & apply_div, apply_pfr, fit_time, fit_start, fit_rmin, fit_rmax,
-     & coeff_min, coeff_max, fit_tol, fit_level, fit_steps, fit_amax,
+     & coeff_min, coeff_max, fit_tol, fit_steps, fit_amax,
      & fit_facmax, fit_dvmax, fit_gradmin, fit_specmin, fit_driftfrac,
      & fit_drifttime
 
@@ -94,7 +97,6 @@
       coeff_min = -big
       coeff_max = big
       fit_tol = 0.02_R8
-      fit_level = .true.
       fit_steps = 1
       fit_amax = 0.2_R8
       fit_facmax = 2.0_R8
@@ -192,6 +194,8 @@
      & 'faulty input NDATA in b2.experiment.inputfile')
       call xertst(all(abs(tdata(:,1:n,iq,is)).lt.big),
      & 'faulty input TDATA in b2.experiment.inputfile')
+      call xertst(all(tdata(2,1:n,iq,is).gt.0.0_R8),
+     & 'Values TDATA(2,:) of b2.experiment.inputfile not positive')
       call xertst(all(tdata(1,2:n,iq,is).gt.tdata(1,1:n-1,iq,is)),
      & 'Positions TDATA(1,:) of b2.experiment.inputfile not increasing')
       call xertst(fit_time(iq,is).gt.0.0_R8, 'faulty input FIT_TIME')
@@ -246,9 +250,11 @@
      & 'No cells or no separatrix in the midplane list, check '//
      & 'rzomp, rzimp in b2.user.parameters')
       f%np = np
+      f%isep = icsep
       allocate(f%cv(np), f%jcv(nCv), f%state(np), f%lface(np),
      & f%r(np), f%coef(np), f%dd(np), f%tg(np), f%g(np), f%x(np),
-     & f%dens(np), f%share(np), f%glast(np), t(np))
+     & f%dens(np), f%share(np), f%glast(np), f%rel(np), f%val(np),
+     & t(np))
       if (f%mid.eq.1) then
         f%cv = omp(1:np)
         f%r = omp_pos(1:np)
@@ -288,10 +294,12 @@
       rmin = max(fit_rmin(iq,is),tdata(1,1,iq,is))
       rmax = min(fit_rmax(iq,is),tdata(1,n,iq,is))
       f%tg = 0.0_R8
+      f%rel = 0.0_R8
       f%lface = .false.
       do j = 1, np-1
         if (f%r(j+1)-f%r(j).le.1.0e-9_R8) cycle
         f%tg(j) = (t(j+1)-t(j))/(f%r(j+1)-f%r(j))
+        f%rel(j) = 2.0_R8*f%tg(j)/(t(j)+t(j+1))
         f%lface(j) = f%r(j).ge.rmin.and.f%r(j+1).le.rmax.and.
      &   max(f%cv(j),f%cv(j+1)).le.mpg%nCi.and.
      &   min(f%jcv(f%cv(j)),f%jcv(f%cv(j+1))).gt.0
@@ -370,6 +378,7 @@
       f%x = 0.0_R8
       f%dens = 0.0_R8
       f%share = 0.0_R8
+      f%val = 0.0_R8
       return
       end subroutine reset_sums
 
@@ -523,6 +532,7 @@
         if (.not.f%lface(j)) cycle
         dr = f%r(j+1)-f%r(j)
         f%g(j) = f%g(j)+dt*(q(j+1)-q(j))/dr
+        f%val(j) = f%val(j)+dt*0.5_R8*(q(j)+q(j+1))
         f%x(j) = f%x(j)+dt*(qk(j+1)-qk(j))/dr
         f%dens(j) = f%dens(j)+dt*0.5_R8*(qk(j)+qk(j+1))
         f%share(j) = f%share(j)+
@@ -554,8 +564,7 @@
       implicit none
       type (fit_data), intent (inout) :: f
       integer j, n, nup, ndown, nheld, nlim
-      real (kind=R8) :: a, fac, scale, xmax, tgmax, emean, emax, s1, s2,
-     & c, tol
+      real (kind=R8) :: a, fac, xmax, tgmax, emean, emax, c, tol
       real (kind=R8) :: e(f%np), xt(f%np), err(f%np)
       logical lpinch
 
@@ -570,7 +579,14 @@
       f%x = f%x/f%time
       f%dens = f%dens/f%time
       f%share = f%share/f%time
+      f%val = f%val/f%time
       f%glast = f%g
+
+*   ..outside the separatrix the decay length is matched: a density or
+*     temperature too low there scales the profile, but never empties it
+      do j = f%isep, n
+        if (f%lface(j)) f%tg(j) = f%rel(j)*f%val(j)
+      enddo
 
 *   ..target of the drive: the parts not changed keep their value
       xt = f%x+f%tg-f%g
@@ -607,49 +623,24 @@
         return
       endif
 
-*   ..correction at the faces; without FIT_LEVEL its common part is removed
+*   ..correction at the faces
       e = 0.0_R8
-      s1 = 0.0_R8
-      s2 = 0.0_R8
-      do j = 1, n
-        if (f%state(j).ne.0) cycle
-        if (lpinch) then
-          s1 = s1+f%g(j)*(f%r(j+1)-f%r(j))
-          s2 = s2+f%tg(j)*(f%r(j+1)-f%r(j))
-        else
-          if (abs(f%x(j)).ge.fit_facmax*abs(xt(j))) then
-            e(j) = log(fit_facmax)
-          elseif (abs(xt(j)).ge.fit_facmax*abs(f%x(j))) then
-            e(j) = -log(fit_facmax)
-          else
-            e(j) = log(f%x(j)/xt(j))
-          endif
-          s1 = s1+e(j)*abs(f%tg(j))*(f%r(j+1)-f%r(j))
-          s2 = s2+abs(f%tg(j))*(f%r(j+1)-f%r(j))
-        endif
-      enddo
-      scale = merge(1.0_R8,0.0_R8,lpinch)
-      if (.not.fit_level(f%iq,f%is)) then
-        if (.not.lpinch) then
-          if (s2.gt.0.0_R8) scale = s1/s2
-        elseif (s1*s2.gt.0.0_R8) then
-          if (abs(s1).lt.fit_facmax*abs(s2).and.
-     &        abs(s2).lt.fit_facmax*abs(s1)) scale = s1/s2
-        endif
-      endif
       emean = 0.0_R8
       emax = 0.0_R8
       nup = 0
       ndown = 0
       do j = 1, n
         if (f%state(j).ne.0) cycle
+        c = f%tg(j)-f%g(j)
         if (lpinch) then
-          c = scale*f%tg(j)-f%g(j)
           e(j) = min(max(0.5_R8*(f%dd(j)+f%dd(j+1))*c/f%dens(j),
      &     -fit_dvmax),fit_dvmax)
+        elseif (abs(f%x(j)).ge.fit_facmax*abs(xt(j))) then
+          e(j) = log(fit_facmax)
+        elseif (abs(xt(j)).ge.fit_facmax*abs(f%x(j))) then
+          e(j) = -log(fit_facmax)
         else
-          c = f%tg(j)-f%g(j)
-          e(j) = e(j)-scale
+          e(j) = log(f%x(j)/xt(j))
         endif
         err(j) = abs(c)/max(abs(f%tg(j)),fit_gradmin*tgmax,1.0e-30_R8)
         emean = emean+err(j)
@@ -693,7 +684,7 @@
      &   f%iq, ', species ', f%is, ' WARNING: coefficient not '//
      &   'changed any more in this run,', 'its whole profile was '//
      &   'pushed the same way without a better match. Check the '//
-     &   'fluxes and boundary conditions, or use FIT_LEVEL=.false.'
+     &   'fluxes and boundary conditions.'
       endif
       call reset_sums(f)
       return
@@ -1008,10 +999,9 @@
           write(99,'(1x,2(a,i1,a,i3,a,i2),a)')
      &     'COEFF(', iq, ',', js, ')= ', coeff(iq,is),
      &     ', MIDPLANE(', iq, ',', js, ')= ', midplane(iq,is), ','
-          write(99,'(1x,3(a,i1,a,i3,a,l1),a)')
+          write(99,'(1x,2(a,i1,a,i3,a,l1),a)')
      &     'APPLY_DIV(', iq, ',', js, ')= ', apply_div(iq,is),
-     &     ', APPLY_PFR(', iq, ',', js, ')= ', apply_pfr(iq,is),
-     &     ', FIT_LEVEL(', iq, ',', js, ')= ', fit_level(iq,is), ','
+     &     ', APPLY_PFR(', iq, ',', js, ')= ', apply_pfr(iq,is), ','
           call write_real('FIT_TIME', fit_time(iq,is))
           call write_real('FIT_START', fit_start(iq,is))
           call write_real('FIT_RMIN', fit_rmin(iq,is))
