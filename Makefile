@@ -472,7 +472,7 @@ ifdef EXT_MPI
 EIRMPI = ${SOLPSTOP}/modules/Eirene/builds/couple_SOLPS-ITER.${HOST_NAME}.${COMPILER}${EXT_MPI}${EXT_DEBUG}
 ifneq ($(wildcard ${EIRMPI}/libeirene.a),)
 EMEXE = ${OBJDIR}/b2mn_eirene_mpi.exe
-EMSRCS = b2mod_eirene b2mod_driver b2mod_main b2mod_ual_io cdfchord cdfmovie
+EMSRCS = b2us_feedback b2mod_eirene b2mod_driver b2mod_main b2mod_ual_io cdfchord cdfmovie
 else
 $(warning b2mn_eirene_mpi.exe for b2run -m -t without -e will not be compiled because the coupled Eirene with MPI is missing.)
 endif
