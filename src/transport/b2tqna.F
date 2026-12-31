@@ -462,8 +462,8 @@ cxpb Corrected for dimensionality
       endif
 #ifndef FIXED_POINT
       if(switch%b2tqna_experiment_inputfile.eq.1)
-     & call set_transport_fit(nCv, ns, switch, geo, mpg, pl, dv, rt,
-     &   hcib, dna0, dpa0, vla0, hce0)
+     & call set_transport_fit(nCv, ns, switch, mpg, pl, dv, rt, hcib,
+     &   dna0, dpa0, vla0, hce0)
 #endif
       if(switch%b2tqna_transport_inputfile.eq.1.or.
      &   switch%b2tqna_experiment_inputfile.eq.1) then

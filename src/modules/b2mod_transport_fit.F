@@ -17,7 +17,6 @@
      &          td_ip => tdata, as_ip => addspec, region_flags,
      &          no_pflux, no_div, transport_ip_time_switch
       use b2mod_switches
-      use b2us_geo
       use b2us_map
       use b2us_plasma
       use b2mod_subsys
@@ -39,7 +38,6 @@
         integer :: nstep             ! time steps since the last change
         logical :: started, stopped
         real (kind=R8) :: cmin, cmax ! limits of the coefficient
-        real (kind=R8) :: signv      ! 1 if a positive pinch is directed outwards, else -1
         real (kind=R8) :: time       ! time since the last change
         real (kind=R8) :: drift      ! time with the whole profile pushed the same way
         real (kind=R8) :: best       ! lowest mean mismatch
@@ -379,13 +377,12 @@
 
 *-----------------------------------------------------------------------
 
-      subroutine set_transport_fit(nCv, ns, switch, geo, mpg, pl, dv,
-     &  rt, hcib, dna0, dpa0, vla0, hce0)
+      subroutine set_transport_fit(nCv, ns, switch, mpg, pl, dv, rt,
+     &  hcib, dna0, dpa0, vla0, hce0)
 *     Overwrites the fitted coefficients (called by b2tqna)
       implicit none
       integer, intent (in) :: nCv, ns
       type (switches), intent (in) :: switch
-      type (geometry), intent (in) :: geo
       type (mapping), intent (in) :: mpg
       type (B2Plasma), intent (in) :: pl
       type (B2Derivatives), intent (in) :: dv
@@ -399,8 +396,6 @@
 
       call init_transport_fit(nCv, ns, switch, mpg)
       do i = 1, nfit
-        fit(i)%signv = geo%signmf*
-     &   sign(1.0_R8,geo%cvEb(fit(i)%cv(fit(i)%np/2),2))
 *     ..present coefficients at the midplane: start values, D of the pinch
         ldiff = .false.
         do j = 1, fit(i)%np
@@ -653,7 +648,7 @@
         if (lpinch) then
           c = scale*f%tg(j)-f%g(j)
           e(j) = min(max(0.5_R8*(f%dd(j)+f%dd(j+1))*c/f%dens(j),
-     &     -fit_dvmax),fit_dvmax)*f%signv
+     &     -fit_dvmax),fit_dvmax)
         else
           c = f%tg(j)-f%g(j)
           e(j) = e(j)-scale
