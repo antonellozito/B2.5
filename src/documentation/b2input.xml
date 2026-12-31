@@ -8764,7 +8764,7 @@
 				<default>.false.</default>
 				<type>logical array of size (4,0:NS)</type>
 				<description>
-					If .true., the fitted coefficient is also applied in the divertor regions outside of the private flux regions, for any value of NO_DIV in b2.transport.inputfile. Otherwise, the coefficients given by the other transport inputs are used there. Should be .false. for non-classical vessel mode grids.
+					If .true., the fitted coefficient is also applied in the divertor regions outside of the private flux regions, for any value of NO_DIV in b2.transport.inputfile. Otherwise, the coefficients given by the other transport inputs are used there.
 				</description>
 			</switch>
 			<switch>

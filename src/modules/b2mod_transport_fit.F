@@ -259,8 +259,6 @@
       f%r = f%r - (f%r(icsep)+f%r(icsep-1))/2.0_R8
 
 *   ..cells where the coefficient is applied, as in transport_input
-      call xertst(.not.apply_div(iq,is).or.mpg%isClassicalGrid.eq.1,
-     & 'APPLY_DIV should be false for non-classical vessel mode grids')
       f%jcv = 0
       do iFt = 1, mpg%nFt
         j = merge(ft_omp(iFt),ft_imp(iFt),f%mid.eq.1)
