@@ -28,6 +28,7 @@
       use b2mod_user_namelist
       use b2mod_ma28_for_us
       use b2mod_transport_models
+      use b2mod_transport_fit
       use b2mod_neutr_src_scaling
       use b2mod_neutrals_namelist
       use b2mod_transport_namelist
@@ -2177,6 +2178,11 @@ c   --> better way doing this is necessary)
       if (switch%b2tqna_transport_inputfile .eq. 1) then
         call read_transport_input(transport_ip_filename)
       endif
+#ifndef FIXED_POINT
+      if (switch%b2tqna_experiment_inputfile .eq. 1) then
+        call init_transport_fit(nCv, ns, switch, mpg)
+      endif
+#endif
       call alloc_b2mod_numerics(nCv,ns,mpg%nnreg,switch)
       allocate(
      *   old_erosion(nwall,ntrack), old_deposition(nwall,ntrack))
@@ -2512,6 +2518,9 @@ csw 09oct2012 set default potential already at this point (BCs)
             ok=ierr.eq.0
           endif
         enddo
+*    ..change the transport coefficients fitted to experimental profiles
+        if (switch%b2tqna_experiment_inputfile.eq.1.and.no_solve.le.0)
+     &   call update_transport_fit(ns, state%pl, state%rt, tim, dtim)
 *    ..call cost function
         call b2usr_cost_function(nCv, nFc, nVx, ns, geo, mpg, state,
      &    state_ext, J)
@@ -2870,6 +2879,7 @@ c new CDF chord option
           call find_file(filename,found)
           if (found) call write_b2mod_transport_models(99,
      >     savefile(13:16))
+          call write_transport_fit(99,savefile(13:16),ns,switch)
           if (ank_tracing.ne.0) call b2filef
 
 #ifdef B25_EIRENE
@@ -3633,6 +3643,8 @@ cxpb Copy the IDS to a temporary location with the new DD and then bring it back
       call write_b2us_feedback(99,'    ')
 * finalise transport_models
       call write_b2mod_transport_models(99,'    ')
+* finalise the fit of transport coefficients to experimental profiles
+      call write_transport_fit(99,'    ',ns,switch)
 #ifdef WG_TODO
 * finalise sputtering
       call write_b2mod_sputter_namelist(99, nx, ny, ns, '    ')
@@ -4291,6 +4303,7 @@ cxpb Copy the IDS to a temporary location with the new DD and then bring it back
       call dealloc_b2mod_zhfrtf_df
       call dealloc_b2mod_facdrift_ExB
       call dealloc_transport_namelist
+      call dealloc_transport_fit
       call dealloc_b2mod_first_flight
       call dealloc_b2mod_neoclassical
 !WG_RM      call dealloc_b2mod_ma28_for_7diag
