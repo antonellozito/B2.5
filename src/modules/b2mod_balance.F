@@ -19,6 +19,18 @@
      *  fna_panom(:,:,:),
      *  fna_pschused(:,:,:),
      *  fna_tot(:,:,:)
+*     Eirene sources per stratum: plasma state and factors with which
+*     eirene_mc and the equations used them. The parts themselves
+*     (eirene_mc_*_sna_bal and _smo_bal) are computed from these in
+*     eirene_mc_balance (b2mod_eirene), only when they are needed
+      integer, save :: eir_bal_lin = 1, eir_bal_dpc = 1
+      real (kind=R8), save :: eir_bal_rf(2) = 0.0_R8
+      real (kind=R8), allocatable, save ::
+     *  eir_bal_te(:), eir_bal_na(:,:), eir_bal_ua(:,:), ! in eirene_mc
+     *  eir_bal_nb(:,:), eir_bal_ub(:,:), ! in the equations
+     *  eir_bal_corr(:,:),                ! correction in b2stbr
+     *  eir_bal_prod(:,:),                ! flux times recycling
+     *  eir_bal_alph(:,:), eir_bal_stra(:,:) ! rescaling factors
 *     Sources
       real (kind=R8), allocatable, save ::
      *  b2stbr_phys_sna0to1(:,:,:),
@@ -28,12 +40,8 @@
      *  b2stbc_sna0to1(:,:,:),
      *  b2stbc_sna_bal(:,:),
      *  eirene_mc_pael_sne0to1(:,:,:),
-     *  eirene_mc_papl_sna0to1(:,:,:,:),
      *  eirene_mc_pmel_sne0to1(:,:,:),
      *  eirene_mc_piel_sne0to1(:,:,:),
-     *  eirene_mc_pmpl_sna0to1(:,:,:,:),
-     *  eirene_mc_pipl_sna0to1(:,:,:,:),
-     *  eirene_mc_pppl_sna0to1(:,:,:,:),
      *  eirene_mc_core_sna0to1(:,:,:),
      *  eirene_mc_pael_sne_bal(:,:),
      *  eirene_mc_papl_sna_bal(:,:,:),
@@ -126,10 +134,6 @@
      *  b2stbr_phys_smo_bal(:,:),
      *  b2stbc_smo0to3(:,:,:),
      *  b2stbc_smo_bal(:,:),
-     *  eirene_mc_mapl_smo0to3(:,:,:,:),
-     *  eirene_mc_mmpl_smo0to3(:,:,:,:),
-     *  eirene_mc_mipl_smo0to3(:,:,:,:),
-     *  eirene_mc_mppl_smo0to3(:,:,:,:),
      *  eirene_mc_mapl_smo_bal(:,:,:),
      *  eirene_mc_mmpl_smo_bal(:,:,:),
      *  eirene_mc_mipl_smo_bal(:,:,:),
@@ -1507,18 +1511,25 @@ cdjm Jan2017 Flux arrays:
 *   ..procedures
       intrinsic size
 
+      allocate(eir_bal_te(nCv), eir_bal_na(nCv,0:nsd-1),
+     &         eir_bal_ua(nCv,0:nsd-1), eir_bal_nb(nCv,0:nsd-1),
+     &         eir_bal_ub(nCv,0:nsd-1), eir_bal_corr(nCv,0:nsd-1),
+     &         eir_bal_prod(0:nsd-1,nstrad),
+     &         eir_bal_alph(0:nsd-1,nstrad),
+     &         eir_bal_stra(0:nsd-1,nstrad))
+      eir_bal_te=1.0_R8
+      eir_bal_na=1.0_R8
+      eir_bal_ua=0.0_R8
+      eir_bal_nb=0.0_R8
+      eir_bal_ub=0.0_R8
+      eir_bal_corr=1.0_R8
+      eir_bal_prod=0.0_R8
+      eir_bal_alph=1.0_R8
+      eir_bal_stra=1.0_R8
 cdjm Jan2017 Eirene arrays for particle balance:
       allocate(eirene_mc_pael_sne0to1(nCv,0:1,1:nstrad))
-      allocate(
-     & eirene_mc_papl_sna0to1(nCv,0:1,0:nsd-1,1:nstrad))
       allocate(eirene_mc_pmel_sne0to1(nCv,0:1,1:nstrad))
-      allocate(
-     & eirene_mc_pmpl_sna0to1(nCv,0:1,0:nsd-1,1:nstrad))
       allocate(eirene_mc_piel_sne0to1(nCv,0:1,1:nstrad))
-      allocate(
-     & eirene_mc_pipl_sna0to1(nCv,0:1,0:nsd-1,1:nstrad))
-      allocate(
-     & eirene_mc_pppl_sna0to1(nCv,0:1,0:nsd-1,1:nstrad))
       allocate(
      & eirene_mc_core_sna0to1(nCv,0:1,0:nsd-1))
       allocate(eirene_mc_pael_sne_bal(nCv,1:nstrad))
@@ -1557,12 +1568,8 @@ cdjm Jan2017 Eirene arrays for particle balance:
       end if
       allocate(eirene_mc_core_sna_bal(nCv,0:nsd-1))
       eirene_mc_pael_sne0to1=0.0_R8
-      eirene_mc_papl_sna0to1=0.0_R8
       eirene_mc_pmel_sne0to1=0.0_R8
-      eirene_mc_pmpl_sna0to1=0.0_R8
       eirene_mc_piel_sne0to1=0.0_R8
-      eirene_mc_pipl_sna0to1=0.0_R8
-      eirene_mc_pppl_sna0to1=0.0_R8
       eirene_mc_core_sna0to1=0.0_R8
       eirene_mc_pael_sne_bal=0.0_R8
       eirene_mc_papl_sna_bal=0.0_R8
@@ -1632,22 +1639,10 @@ cdjm Jun2017 Time-averaged arrays for particle balance:
       allocate(
      & eirene_mc_core_sna_bal_av(nCv,0:nsd-1))
 cdjm Jan2017 Eirene arrays for momentum balance:
-      allocate(
-     & eirene_mc_mapl_smo0to3(nCv,0:3,0:nsd-1,1:nstrad))
-      allocate(
-     & eirene_mc_mmpl_smo0to3(nCv,0:3,0:nsd-1,1:nstrad))
-      allocate(
-     & eirene_mc_mipl_smo0to3(nCv,0:3,0:nsd-1,1:nstrad))
-      allocate(
-     & eirene_mc_mppl_smo0to3(nCv,0:3,0:nsd-1,1:nstrad))
       allocate(eirene_mc_mapl_smo_bal(nCv,0:nsd-1,1:nstrad))
       allocate(eirene_mc_mmpl_smo_bal(nCv,0:nsd-1,1:nstrad))
       allocate(eirene_mc_mipl_smo_bal(nCv,0:nsd-1,1:nstrad))
       allocate(eirene_mc_mppl_smo_bal(nCv,0:nsd-1,1:nstrad))
-      eirene_mc_mapl_smo0to3=0.0_R8
-      eirene_mc_mmpl_smo0to3=0.0_R8
-      eirene_mc_mipl_smo0to3=0.0_R8
-      eirene_mc_mppl_smo0to3=0.0_R8
       eirene_mc_mapl_smo_bal=0.0_R8
       eirene_mc_mmpl_smo_bal=0.0_R8
       eirene_mc_mipl_smo_bal=0.0_R8
@@ -1743,14 +1738,13 @@ cdjm Jun2017 Time-averaged arrays for fluxes and densities:
       implicit none
 
       if(.not.allocated(eirene_mc_papl_sna_bal)) return
+      deallocate(eir_bal_te, eir_bal_na, eir_bal_ua, eir_bal_nb,
+     &           eir_bal_ub, eir_bal_corr, eir_bal_prod,
+     &           eir_bal_alph, eir_bal_stra)
 cdjm Jan2017 Eirene arrays for particle balance:
       deallocate(eirene_mc_pael_sne0to1)
-      deallocate(eirene_mc_papl_sna0to1)
       deallocate(eirene_mc_pmel_sne0to1)
-      deallocate(eirene_mc_pmpl_sna0to1)
       deallocate(eirene_mc_piel_sne0to1)
-      deallocate(eirene_mc_pipl_sna0to1)
-      deallocate(eirene_mc_pppl_sna0to1)
       deallocate(eirene_mc_core_sna0to1)
       deallocate(eirene_mc_pael_sne_bal)
       deallocate(eirene_mc_papl_sna_bal)
@@ -1787,10 +1781,6 @@ cdjm Jan2017 Eirene arrays for particle balance:
       deallocate(eirene_mc_piio_sna_bal_av)
       deallocate(eirene_mc_core_sna_bal_av)
 cdjm Jan2017 Eirene arrays for momentum balance:
-      deallocate(eirene_mc_mapl_smo0to3)
-      deallocate(eirene_mc_mmpl_smo0to3)
-      deallocate(eirene_mc_mipl_smo0to3)
-      deallocate(eirene_mc_mppl_smo0to3)
       deallocate(eirene_mc_mapl_smo_bal)
       deallocate(eirene_mc_mmpl_smo_bal)
       deallocate(eirene_mc_mipl_smo_bal)
@@ -1877,33 +1867,16 @@ cdjm Jen2017 Time-averaged arrays for fluxes and densities:
       integer nCv,isb
       real (kind=R8):: nb(nCv)
 *   ..local variables
-      integer iCv,istrai,nstrad
-*   ..procedures
-      intrinsic size
+      integer iCv
 
-      nstrad = size(eirene_mc_papl_sna_bal,3)
-
-      do iCv=1,nCv
-        if (allocated(eirene_mc_papl_sna_bal)) then
-          do istrai=1,nstrad
-            eirene_mc_papl_sna_bal(iCv,isb,istrai)=
-     &       eirene_mc_papl_sna0to1(iCv,0,isb,istrai)+
-     &       eirene_mc_papl_sna0to1(iCv,1,isb,istrai)*nb(iCv)
-            eirene_mc_pmpl_sna_bal(iCv,isb,istrai)=
-     &       eirene_mc_pmpl_sna0to1(iCv,0,isb,istrai)+
-     &       eirene_mc_pmpl_sna0to1(iCv,1,isb,istrai)*nb(iCv)
-            eirene_mc_pipl_sna_bal(iCv,isb,istrai)=
-     &       eirene_mc_pipl_sna0to1(iCv,0,isb,istrai)+
-     &       eirene_mc_pipl_sna0to1(iCv,1,isb,istrai)*nb(iCv)
-            eirene_mc_pppl_sna_bal(iCv,isb,istrai)=
-     &       eirene_mc_pppl_sna0to1(iCv,0,isb,istrai)+
-     &       eirene_mc_pppl_sna0to1(iCv,1,isb,istrai)*nb(iCv)
-          enddo
+      if (allocated(eirene_mc_papl_sna_bal)) then
+        eir_bal_nb(:,isb)=nb
+        do iCv=1,nCv
           eirene_mc_core_sna_bal(iCv,isb)=
      &     eirene_mc_core_sna0to1(iCv,0,isb)+
      &     eirene_mc_core_sna0to1(iCv,1,isb)*nb(iCv)
-        endif
-      enddo
+        enddo
+      endif
       return
       end subroutine update_balance_eirene_sources_particles
 
@@ -2068,43 +2041,10 @@ cdjm Jen2017 Time-averaged arrays for fluxes and densities:
 *   ..input arguments (unchanged on exit)
       integer nCv,isb
       real (kind=R8):: ub(nCv), rob(nCv)
-*   ..local variables
-      integer iCv,istrai,nstrad
-*   ..procedures
-      intrinsic size
 
-      nstrad = size(eirene_mc_mapl_smo_bal,3)
-
-      do iCv=1,nCv
-        if (allocated(eirene_mc_mapl_smo_bal)) then
-          do istrai=1,nstrad
-            eirene_mc_mapl_smo_bal(iCv,isb,istrai)=
-     &       eirene_mc_mapl_smo0to3(iCv,0,isb,istrai)+
-     &       eirene_mc_mapl_smo0to3(iCv,1,isb,istrai)*ub(iCv)+
-     &       eirene_mc_mapl_smo0to3(iCv,2,isb,istrai)*rob(iCv)+
-     &       eirene_mc_mapl_smo0to3(iCv,3,isb,istrai)*rob(iCv)*
-     &                                                 ub(iCv)
-            eirene_mc_mmpl_smo_bal(iCv,isb,istrai)=
-     &       eirene_mc_mmpl_smo0to3(iCv,0,isb,istrai)+
-     &       eirene_mc_mmpl_smo0to3(iCv,1,isb,istrai)*ub(iCv)+
-     &       eirene_mc_mmpl_smo0to3(iCv,2,isb,istrai)*rob(iCv)+
-     &       eirene_mc_mmpl_smo0to3(iCv,3,isb,istrai)*rob(iCv)*
-     &                                                 ub(iCv)
-            eirene_mc_mipl_smo_bal(iCv,isb,istrai)=
-     &       eirene_mc_mipl_smo0to3(iCv,0,isb,istrai)+
-     &       eirene_mc_mipl_smo0to3(iCv,1,isb,istrai)*ub(iCv)+
-     &       eirene_mc_mipl_smo0to3(iCv,2,isb,istrai)*rob(iCv)+
-     &       eirene_mc_mipl_smo0to3(iCv,3,isb,istrai)*rob(iCv)*
-     &                                                 ub(iCv)
-            eirene_mc_mppl_smo_bal(iCv,isb,istrai)=
-     &       eirene_mc_mppl_smo0to3(iCv,0,isb,istrai)+
-     &       eirene_mc_mppl_smo0to3(iCv,1,isb,istrai)*ub(iCv)+
-     &       eirene_mc_mppl_smo0to3(iCv,2,isb,istrai)*rob(iCv)+
-     &       eirene_mc_mppl_smo0to3(iCv,3,isb,istrai)*rob(iCv)*
-     &                                                 ub(iCv)
-          enddo
-        endif
-      enddo
+      if (allocated(eirene_mc_mapl_smo_bal)) then
+        eir_bal_ub(:,isb)=ub
+      endif
       return
       end subroutine update_balance_eirene_sources_momentum
 
@@ -2314,9 +2254,9 @@ cdjm Update ion heat sources
 
 cdjm Update electron heat sources
 cxpb We also treat the electron particle sources
-      do iCv=1,nCv
-        if (allocated(eirene_mc_eael_she_bal)) then
-          do istrai=1,nstrad
+      if (allocated(eirene_mc_eael_she_bal)) then
+        do istrai=1,nstrad
+          do iCv=1,nCv
             eirene_mc_pael_sne_bal(iCv,istrai)=
      &       eirene_mc_pael_sne0to1(iCv,0,istrai)+
      &       eirene_mc_pael_sne0to1(iCv,1,istrai)*ne(iCv)
@@ -2351,10 +2291,12 @@ cxpb We also treat the electron particle sources
      &       eirene_mc_epel_she0to3(iCv,3,istrai)*ne(iCv)*
      &                                            te(iCv)
           enddo
-        endif
+        enddo
+      endif
 cdjm Update ion heat sources
-        if (allocated(eirene_mc_eapl_shi_bal)) then
-          do istrai=1,nstrad
+      if (allocated(eirene_mc_eapl_shi_bal)) then
+        do istrai=1,nstrad
+          do iCv=1,nCv
             eirene_mc_eapl_shi_bal(iCv,istrai)=
      &       eirene_mc_eapl_shi0to3(iCv,0,istrai)+
      &       eirene_mc_eapl_shi0to3(iCv,1,istrai)*ti(iCv)+
@@ -2380,8 +2322,8 @@ cdjm Update ion heat sources
      &       eirene_mc_eppl_shi0to3(iCv,3,istrai)*ni(iCv)*
      &                                            ti(iCv)
           enddo
-        endif
-      enddo
+        enddo
+      endif
       return
       end subroutine update_balance_eirene_sources_heat
 
