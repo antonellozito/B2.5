@@ -13,3 +13,4 @@ Added conv_history_cdf.F (convert), the conversion of the history files by b2us;
 Added b2mod_umfpack as new optional matrix solver
 Neoclassical transport model of b2tqna_user_transport 8: b2mod_neoclassical uses b2us_geo, b2mndt and b2ytdr use b2mod_neoclassical
 Added b2mod_transport_fit, transport coefficients fitted to experimental midplane profiles (b2.experiment.inputfile)
+Added b2mod_live, live data of a run in progress for solpsviewer through shared memory (b2live.F)

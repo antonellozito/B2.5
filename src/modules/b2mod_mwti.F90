@@ -2,6 +2,9 @@ module b2mod_mwti
   use b2mod_types , only : R8
   use b2mod_cdf
   use b2mod_subsys
+#ifdef SOLPS_LIVE
+  use b2mod_live , only : live_trace_new, live_trace_begin, live_trace_end
+#endif
   implicit none
   private
   public :: output_ds_cv, output_ds_fc
@@ -159,6 +162,7 @@ contains
     integer, allocatable :: fclist(:)
     logical :: file_exists, ldivc
 #ifndef NO_CDF
+    logical :: live
     integer, save :: ncid, nbatch
     integer, allocatable :: cvlist(:), cnlist(:)
     integer imap(maxvdims), iret, iCv1, iCv2, iFt, iatm, imol, k, cvtrg
@@ -1998,10 +2002,26 @@ contains
 !wdk end of batch averaging
 
 !wdk only write time data if lwti is true
-    if (lwti) then
-      rw = 'write'
-      iret = nf_open(filename, or(NF_WRITE,NF_SHARE), ncid)
-      call check_cdf_status(iret)
+    live = .false.
+#ifdef SOLPS_LIVE
+    ! with solpsviewer following the run: also in the other time steps, only
+    ! to its memory; b2time.nc is read once for the sizes
+    if (b2time.gt.0) live = live_trace_begin(itim,tim)
+#endif
+    if (lwti .or. live) then
+      if (lwti) then
+        rw = 'write'
+        iret = nf_open(filename, or(NF_WRITE,NF_SHARE), ncid)
+        call check_cdf_status(iret)
+#ifdef SOLPS_LIVE
+      else
+        rw = 'live'
+        if (live_trace_new) then
+          iret = nf_open(filename, NF_NOWRITE, ncid)
+          call check_cdf_status(iret)
+        endif
+#endif
+      endif
       imap(1)=1
       tstepn(1) = ntstep
       call rwcdf(rw,ncid,'ntstep',imap,tstepn,iret)
@@ -3096,8 +3116,16 @@ contains
       endif
       deallocate(slice)
 #endif
+#ifdef SOLPS_LIVE
+      if (lwti .or. live_trace_new) then
+        iret = nf_close(ncid)
+        call check_cdf_status(iret)
+      endif
+      call live_trace_end
+#else
       iret = nf_close(ncid)
       call check_cdf_status(iret)
+#endif
     endif !lwti
 
 !wdk only write batch data if lwav is true

@@ -14,6 +14,9 @@ LD_SSP ?= -L${SUITESPARSE_HOME}/lib -lumfpack -lamd -lcolamd -lsuitesparseconfig
 DEFINES += -DUMFPACK
 endif
 
+# Live data of a run in progress for solpsviewer, through shared memory
+DEFINES += -DSOLPS_LIVE
+
 LD_AL = $(shell pkg-config ${IMAS_PKG_LIST} --libs | sed -E 's/-Wl,--defsym,[^[:space:]]+[[:space:]]*//g')
 ifneq ($(and ${SOLPS_CPP},${IMAS_PKG_LIST}),)
   LD_AL := ${LD_AL}

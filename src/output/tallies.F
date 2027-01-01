@@ -9,6 +9,10 @@
       use b2us_map
       use b2us_geo
       use b2us_plasma
+#ifdef SOLPS_LIVE
+      use b2mod_live
+     & , only : live_sums
+#endif
       implicit none
       integer, intent(in) :: ns
       real (kind=R8), intent(in) :: tim
@@ -458,6 +462,15 @@
         respo_reg(0)=respo_reg(0)+respo_reg(ir)
         rdneureg(0)=rdneureg(0)+rdneureg(ir)
       enddo
+#ifdef SOLPS_LIVE
+*    ..live data for solpsviewer: only the sums
+      if (live_sums) then
+        deallocate(tef,tif,tnf,rzf)
+        if (allocated(eaf)) deallocate(ea,eaf,ptf)
+        call subend ()
+        return
+      endif
+#endif
 *    ..write tallies
       write(*,tally_format) 'Start tallies by region'
       write(*,'(a,2(1x,i2))') 'nnreg',mpg%nnreg
