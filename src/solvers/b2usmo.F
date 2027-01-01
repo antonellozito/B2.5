@@ -3,7 +3,8 @@
 
       subroutine b2usmo (nCv, nFc, nVx, switch, geo, mpg,
      &  nregionv, solvereg, itcnt, rxg, rob, rzb, pb, pz, ub,            !srv 09.01.01
-     &  smb, flcb, cvsb, resmb, ctcfb, corub, pccb, aa, aad0, name)      !srv 06.04.07
+     &  smb, flcb, cvsb, resmb, ctcfb, corub, pccb, aa, aad0, name,      !srv 06.04.07
+     &  lsolve)
       use b2mod_growth_guard, only : growth_diagonal
       use b2mod_types
       use b2mod_switches
@@ -27,6 +28,7 @@
      &  ub(nCv), smb(nCv,0:3), flcb(nFc,0:1), cvsb(nFc,0:1),
      &  resmb(nCv), ctcfb(nCv)                                           !srv 06.04.07
       logical solvereg(0:nregionv)
+      logical lsolve ! .false.: only pccb is needed, corub is set to zero
 *   ..output arguments (unspecified on entry)
       real (kind=R8) ::
      *  corub(nCv), pccb(nCv,0:1)
@@ -251,8 +253,12 @@ c the momentum source; both signs of the acceleration are damped
      &      switch%growth_mach,2,iCv)
         enddo
       endif
-      call b2uxus (nCv, mpg, aa, itcnt, resmb, corub, name,              !srv 18.03.10
-     .             switch%b2uxus_style)
+      if (lsolve.or.switch%b2usmo_iout.ne.0) then
+        call b2uxus (nCv, mpg, aa, itcnt, resmb, corub, name,            !srv 18.03.10
+     .               switch%b2uxus_style)
+      else
+        corub = 0.0_R8
+      endif
 
       if (switch%b2usmo_iout.ne.0) then                                  !srv 17.06.02 {
         if (in_parallel()) then

@@ -4,7 +4,7 @@
 c
 C     EIRENE TO BRAAMS
 c
-      real (kind=R8), allocatable ::
+      real (kind=R8), allocatable, target ::
      ,  sni(:,:,:), smo(:,:,:), see(:,:), sei(:,:,:),
      ,  sna_paat(:,:,:), sna_pmat(:,:,:),
      ,  sna_piat(:,:,:), sna_paml(:,:,:),

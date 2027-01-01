@@ -16,17 +16,20 @@
       use b2mod_b2cmpb
 #ifndef FIXED_POINT
       use b2mod_balance !djm Jan2017
-     & ,only : eirene_mc_papl_sna0to1, eirene_mc_pmpl_sna0to1,
-     &         eirene_mc_pael_sne0to1, eirene_mc_pmel_sne0to1,
-     &         eirene_mc_piel_sne0to1,
-     &         eirene_mc_pipl_sna0to1, eirene_mc_pppl_sna0to1,
-     &         eirene_mc_core_sna0to1, eirene_mc_mapl_smo0to3,
-     &         eirene_mc_mmpl_smo0to3, eirene_mc_mipl_smo0to3,
-     &         eirene_mc_mppl_smo0to3, eirene_mc_eael_she0to3,
+     & ,only : eirene_mc_pael_sne0to1, eirene_mc_pmel_sne0to1,
+     &         eirene_mc_piel_sne0to1, eirene_mc_core_sna0to1,
+     &         eirene_mc_eael_she0to3,
      &         eirene_mc_emel_she0to3, eirene_mc_eiel_she0to3,
      &         eirene_mc_epel_she0to3, eirene_mc_eapl_shi0to3,
      &         eirene_mc_empl_shi0to3, eirene_mc_eipl_shi0to3,
      &         eirene_mc_eppl_shi0to3, eirene_mc_paat_sna_bal,
+     &         eirene_mc_papl_sna_bal, eirene_mc_pmpl_sna_bal,
+     &         eirene_mc_pipl_sna_bal, eirene_mc_pppl_sna_bal,
+     &         eirene_mc_mapl_smo_bal, eirene_mc_mmpl_smo_bal,
+     &         eirene_mc_mipl_smo_bal, eirene_mc_mppl_smo_bal,
+     &         eir_bal_lin, eir_bal_dpc, eir_bal_rf, eir_bal_te,
+     &         eir_bal_na, eir_bal_ua, eir_bal_nb, eir_bal_ub,
+     &         eir_bal_corr, eir_bal_prod, eir_bal_alph, eir_bal_stra,
      &         eirene_mc_pmat_sna_bal, eirene_mc_piat_sna_bal,
      &         eirene_mc_paml_sna_bal, eirene_mc_pmml_sna_bal,
      &         eirene_mc_piml_sna_bal, eirene_mc_paio_sna_bal,
@@ -67,24 +70,44 @@
 
       integer, save :: use_recyceir = 1
       integer, save :: nhist = 1, nrelax = 0, n_avg_repeat = 1
-      real (kind=R8), save, allocatable ::
-     .  sni_av(:,:,:), smo_av(:,:,:), sei_av(:,:,:), see_av(:,:)
+*   ..sources averaged over several Eirene calls. Without averaging they
+*     point to the sources of the last call, and need no memory
+      logical, save :: av_alloc = .false.
+      real (kind=R8), save, pointer, contiguous ::
+     .  sni_av(:,:,:)=>null(),
+     .  smo_av(:,:,:)=>null(),
+     .  sei_av(:,:,:)=>null(),
+     .  see_av(:,:)=>null()
 
-      real (kind=R8), save, allocatable ::                        !djm Jan2017
-     .  sne_av_pael(:,:), sne_av_pmel(:,:), sne_av_piel(:,:),
-     .  sna_av_paat(:,:,:), sna_av_pmat(:,:,:),
-     .  sna_av_piat(:,:,:), sna_av_paml(:,:,:),
-     .  sna_av_pmml(:,:,:), sna_av_piml(:,:,:),
-     .  sna_av_paio(:,:,:), sna_av_pmio(:,:,:),
-     .  sna_av_piio(:,:,:),
-     .  sni_av_papl(:,:,:), sni_av_pmpl(:,:,:),
-     .  sni_av_pipl(:,:,:), sni_av_pppl(:,:,:),
-     .  smo_av_mapl(:,:,:), smo_av_mmpl(:,:,:),
-     .  smo_av_mipl(:,:,:), smo_av_mppl(:,:,:),
-     .  see_av_eael(:,:), see_av_emel(:,:),
-     .  see_av_eiel(:,:), see_av_epel(:,:),
-     .  sei_av_eapl(:,:,:), sei_av_empl(:,:,:),
-     .  sei_av_eipl(:,:,:), sei_av_eppl(:,:,:)
+      real (kind=R8), save, pointer, contiguous ::                        !djm Jan2017
+     .  sne_av_pael(:,:)=>null(),
+     .  sne_av_pmel(:,:)=>null(),
+     .  sne_av_piel(:,:)=>null(),
+     .  sna_av_paat(:,:,:)=>null(),
+     .  sna_av_pmat(:,:,:)=>null(),
+     .  sna_av_piat(:,:,:)=>null(),
+     .  sna_av_paml(:,:,:)=>null(),
+     .  sna_av_pmml(:,:,:)=>null(),
+     .  sna_av_piml(:,:,:)=>null(),
+     .  sna_av_paio(:,:,:)=>null(),
+     .  sna_av_pmio(:,:,:)=>null(),
+     .  sna_av_piio(:,:,:)=>null(),
+     .  sni_av_papl(:,:,:)=>null(),
+     .  sni_av_pmpl(:,:,:)=>null(),
+     .  sni_av_pipl(:,:,:)=>null(),
+     .  sni_av_pppl(:,:,:)=>null(),
+     .  smo_av_mapl(:,:,:)=>null(),
+     .  smo_av_mmpl(:,:,:)=>null(),
+     .  smo_av_mipl(:,:,:)=>null(),
+     .  smo_av_mppl(:,:,:)=>null(),
+     .  see_av_eael(:,:)=>null(),
+     .  see_av_emel(:,:)=>null(),
+     .  see_av_eiel(:,:)=>null(),
+     .  see_av_epel(:,:)=>null(),
+     .  sei_av_eapl(:,:,:)=>null(),
+     .  sei_av_empl(:,:,:)=>null(),
+     .  sei_av_eipl(:,:,:)=>null(),
+     .  sei_av_eppl(:,:,:)=>null()
       real (kind=R8), allocatable, save ::                        !IYS 28.03.12 {
      &  sni_h(:,:,:,:),
      &  smo_h(:,:,:,:),
@@ -315,11 +338,8 @@ csw 26feb2014
       real(kind=R8) :: gs_prod_3
       real(kind=R8) :: gs_prod_4
       real(kind=R8) :: gs_inv_sqrt_ammpme
-      integer :: gs_ic, gs_idim, gs_is, gs_istra
+      integer :: gs_ic, gs_idim, gs_istra
       integer :: gs_copy_NSTRAT
-      integer :: gs_sni_d1, gs_sni_d2, gs_sni_d3
-      integer :: gs_smo_d(1:4,1:3)
-      integer :: gs_i1, gs_i2, gs_i3
 
 *   ..procedures
       real (kind=R8) :: rratio
@@ -2155,7 +2175,9 @@ c!###}
 csw 26feb2014 accumulate source terms for SOLPS4.3-like averaging procedure
 c             (this is new and similar to SOLPS4 style from Kotov,
 c              it is NOT IYSs style)
-      if(ncall .eq. 0 .and. .not.allocated(sni_av)) then
+      if(ncall .eq. 0 .and. .not.av_alloc .and. (neutr_avg.gt.0 .or.
+     .   nhist.gt.1 .or. nrelax.gt.1)) then
+        av_alloc = .true.
         allocate(sni_av(size(sni,1),size(sni,2),size(sni,3)))
         allocate(smo_av(size(smo,1),size(smo,2),size(smo,3)))
         allocate(sei_av(size(sei,1),size(sei,2),size(sei,3)))
@@ -2529,150 +2551,42 @@ cc Read saved sources
        end if
       else
        ih_end=1
-       sni_av = sni
-       smo_av = smo
-       sei_av = sei
-       see_av = see
+       sni_av => sni
+       smo_av => smo
+       sei_av => sei
+       see_av => see
 #ifndef FIXED_POINT
        if (balance_netcdf.ne.0 .or.
      *     switch%write_eirene_sources.ne.0) then !djm Jan2017
-         sne_av_pael = sne_pael
-         sne_av_pmel = sne_pmel
-         sne_av_piel = sne_piel
-         sna_av_paat = sna_paat
-         sna_av_pmat = sna_pmat
-         sna_av_piat = sna_piat
-         sna_av_paml = sna_paml
-         sna_av_pmml = sna_pmml
-         sna_av_piml = sna_piml
-         sna_av_paio = sna_paio
-         sna_av_pmio = sna_pmio
-         sna_av_piio = sna_piio
+         sne_av_pael => sne_pael
+         sne_av_pmel => sne_pmel
+         sne_av_piel => sne_piel
+         sna_av_paat => sna_paat
+         sna_av_pmat => sna_pmat
+         sna_av_piat => sna_piat
+         sna_av_paml => sna_paml
+         sna_av_pmml => sna_pmml
+         sna_av_piml => sna_piml
+         sna_av_paio => sna_paio
+         sna_av_pmio => sna_pmio
+         sna_av_piio => sna_piio
 
-         gs_sni_d1 = size(sni,1)
-         gs_sni_d2 = size(sni,2)
-         gs_sni_d3 = size(sni,3)
-
-         gs_smo_d(1,1) = size(smo_mapl,1)
-         gs_smo_d(1,2) = size(smo_mapl,2)
-         gs_smo_d(1,3) = size(smo_mapl,3)
-
-         gs_smo_d(2,1) = size(smo_mmpl,1)
-         gs_smo_d(2,2) = size(smo_mmpl,2)
-         gs_smo_d(2,3) = size(smo_mmpl,3)
-
-         gs_smo_d(3,1) = size(smo_mipl,1)
-         gs_smo_d(3,2) = size(smo_mipl,2)
-         gs_smo_d(3,3) = size(smo_mipl,3)
-
-         gs_smo_d(4,1) = size(smo_mppl,1)
-         gs_smo_d(4,2) = size(smo_mppl,2)
-         gs_smo_d(4,3) = size(smo_mppl,3)
-
-#if(defined(_OPENMP))
-!$OMP PARALLEL DEFAULT(NONE)
-!$OMP& SHARED(sni_av_papl,sni_av_pmpl,sni_av_pipl,sni_av_pppl)
-!$OMP& SHARED(sni_papl,sni_pmpl,sni_pipl,sni_pppl)
-!$OMP& SHARED(smo_av_mapl,smo_av_mmpl,smo_av_mipl,smo_av_mppl)
-!$OMP& SHARED(smo_mapl,smo_mmpl,smo_mipl,smo_mppl)
-!$OMP& SHARED(gs_sni_d1,gs_sni_d2,gs_sni_d3)
-!$OMP& SHARED(gs_smo_d)
-!$OMP& PRIVATE(gs_i1,gs_i2,gs_i3)
-#endif
-
-#if(defined(_OPENMP))
-!$OMP DO COLLAPSE(3)
-#endif
-        do gs_i3=1,gs_sni_d3
-          do gs_i2=1,gs_sni_d2
-            do gs_i1=1,gs_sni_d1
-              sni_av_papl(gs_i1,gs_i2,gs_i3) =
-     &         sni_papl(gs_i1,gs_i2,gs_i3)
-              sni_av_pmpl(gs_i1,gs_i2,gs_i3) =
-     &         sni_pmpl(gs_i1,gs_i2,gs_i3)
-              sni_av_pipl(gs_i1,gs_i2,gs_i3) =
-     &         sni_pipl(gs_i1,gs_i2,gs_i3)
-              sni_av_pppl(gs_i1,gs_i2,gs_i3) =
-     &         sni_pppl(gs_i1,gs_i2,gs_i3)
-            end do
-          end do
-        end do
-#if(defined(_OPENMP))
-!$OMP END DO
-#endif
-
-#if(defined(_OPENMP))
-!$OMP DO COLLAPSE(3)
-#endif
-        do gs_i3=1,gs_smo_d(1,3)
-          do gs_i2=1,gs_smo_d(1,2)
-            do gs_i1=1,gs_smo_d(1,1)
-              smo_av_mapl(gs_i1,gs_i2,gs_i3) =
-     &         smo_mapl(gs_i1,gs_i2,gs_i3)
-            end do
-          end do
-        end do
-#if(defined(_OPENMP))
-!$OMP END DO
-#endif
-
-#if(defined(_OPENMP))
-!$OMP DO COLLAPSE(3)
-#endif
-        do gs_i3=1,gs_smo_d(2,3)
-          do gs_i2=1,gs_smo_d(2,2)
-            do gs_i1=1,gs_smo_d(2,1)
-              smo_av_mmpl(gs_i1,gs_i2,gs_i3) =
-     &         smo_mmpl(gs_i1,gs_i2,gs_i3)
-            end do
-          end do
-        end do
-#if(defined(_OPENMP))
-!$OMP END DO
-#endif
-
-#if(defined(_OPENMP))
-!$OMP DO COLLAPSE(3)
-#endif
-        do gs_i3=1,gs_smo_d(3,3)
-          do gs_i2=1,gs_smo_d(3,2)
-            do gs_i1=1,gs_smo_d(3,1)
-              smo_av_mipl(gs_i1,gs_i2,gs_i3) =
-     &         smo_mipl(gs_i1,gs_i2,gs_i3)
-            end do
-          end do
-        end do
-#if(defined(_OPENMP))
-!$OMP END DO
-#endif
-
-#if(defined(_OPENMP))
-!$OMP DO COLLAPSE(3)
-#endif
-        do gs_i3=1,gs_smo_d(4,3)
-          do gs_i2=1,gs_smo_d(4,2)
-            do gs_i1=1,gs_smo_d(4,1)
-              smo_av_mppl(gs_i1,gs_i2,gs_i3) =
-     &         smo_mppl(gs_i1,gs_i2,gs_i3)
-            end do
-          end do
-        end do
-#if(defined(_OPENMP))
-!$OMP END DO
-#endif
-
-#if(defined(_OPENMP))
-!$OMP END PARALLEL
-#endif
-
-         sei_av_eapl = sei_eapl
-         sei_av_empl = sei_empl
-         sei_av_eipl = sei_eipl
-         sei_av_eppl = sei_eppl
-         see_av_eael = see_eael
-         see_av_emel = see_emel
-         see_av_eiel = see_eiel
-         see_av_epel = see_epel
+         sni_av_papl => sni_papl
+         sni_av_pmpl => sni_pmpl
+         sni_av_pipl => sni_pipl
+         sni_av_pppl => sni_pppl
+         smo_av_mapl => smo_mapl
+         smo_av_mmpl => smo_mmpl
+         smo_av_mipl => smo_mipl
+         smo_av_mppl => smo_mppl
+         sei_av_eapl => sei_eapl
+         sei_av_empl => sei_empl
+         sei_av_eipl => sei_eipl
+         sei_av_eppl => sei_eppl
+         see_av_eael => see_eael
+         see_av_emel => see_emel
+         see_av_eiel => see_eiel
+         see_av_epel => see_epel
        endif
 #endif
       endif
@@ -2894,12 +2808,8 @@ c   and apply linearisation
 !$OMP PARALLEL DEFAULT(NONE)
 !$OMP& SHARED(eirene_mc_pael_sne0to1,eirene_mc_pmel_sne0to1)
 !$OMP& SHARED(eirene_mc_piel_sne0to1)
-!$OMP& SHARED(eirene_mc_papl_sna0to1,eirene_mc_pmpl_sna0to1)
-!$OMP& SHARED(eirene_mc_pipl_sna0to1,eirene_mc_pppl_sna0to1)
-!$OMP& SHARED(eirene_mc_mapl_smo0to3,eirene_mc_mmpl_smo0to3)
-!$OMP& SHARED(eirene_mc_mipl_smo0to3,eirene_mc_mppl_smo0to3)
-!$OMP& SHARED(nCv,ns,gs_copy_NSTRAT)
-!$OMP& PRIVATE(gs_ic,gs_idim,gs_is,gs_istra)
+!$OMP& SHARED(nCv,gs_copy_NSTRAT)
+!$OMP& PRIVATE(gs_ic,gs_idim,gs_istra)
 #endif
 
 #if(defined(_OPENMP))
@@ -2921,58 +2831,17 @@ c   and apply linearisation
 #endif
 
 #if(defined(_OPENMP))
-!$OMP DO COLLAPSE(4)
-#endif
-
-        do gs_istra=1,gs_copy_NSTRAT
-          do gs_is=0,ns-1
-            do gs_idim=0,1
-              do gs_ic=1,nCv
-                eirene_mc_papl_sna0to1(gs_ic,gs_idim,
-     &           gs_is,gs_istra) = 0.0_R8
-                eirene_mc_pmpl_sna0to1(gs_ic,gs_idim,
-     &           gs_is,gs_istra) = 0.0_R8
-                eirene_mc_pipl_sna0to1(gs_ic,gs_idim,
-     &           gs_is,gs_istra) = 0.0_R8
-                eirene_mc_pppl_sna0to1(gs_ic,gs_idim,
-     &           gs_is,gs_istra) = 0.0_R8
-              end do
-            end do
-          end do
-        end do
-
-#if(defined(_OPENMP))
-!$OMP END DO
-#endif
-
-#if(defined(_OPENMP))
-!$OMP DO COLLAPSE(4)
-#endif
-
-        do gs_istra=1,gs_copy_NSTRAT
-          do gs_is=0,ns-1
-            do gs_idim=0,3
-              do gs_ic=1,nCv
-                eirene_mc_mapl_smo0to3(gs_ic,gs_idim,
-     &           gs_is,gs_istra) = 0.0_R8
-                eirene_mc_mmpl_smo0to3(gs_ic,gs_idim,
-     &           gs_is,gs_istra) = 0.0_R8
-                eirene_mc_mipl_smo0to3(gs_ic,gs_idim,
-     &           gs_is,gs_istra) = 0.0_R8
-                eirene_mc_mppl_smo0to3(gs_ic,gs_idim,
-     &           gs_is,gs_istra) = 0.0_R8
-              end do
-            end do
-          end do
-        end do
-
-#if(defined(_OPENMP))
-!$OMP END DO
-#endif
-
-#if(defined(_OPENMP))
 !$OMP END PARALLEL
 #endif
+
+*   ..factors for eirene_mc_balance
+        eir_bal_lin = linearisation
+        eir_bal_dpc = dpc_fix
+        eir_bal_rf(1:2) = RF_NEUT(1:2)
+        eir_bal_te = st%pl%te
+        eir_bal_na = st%pl%na
+        eir_bal_ua = st%pl%ua
+        eir_bal_corr = 1.0_R8
 
         eirene_mc_eael_she0to3 = 0.0_R8
         eirene_mc_emel_she0to3 = 0.0_R8
@@ -3012,6 +2881,21 @@ c   and apply linearisation
         gs_fsi = flux_scale(istrai)
         gs_inv_dbihend = 1.0_R8/dble(ih_end)
         gs_prod_3 = gs_ti * gs_fsi * gs_inv_dbihend
+#ifndef FIXED_POINT
+        if (balance_netcdf.ne.0 .or.
+     *      switch%write_eirene_sources.ne.0) then
+          do is=0,ns-1
+            if(use_recyceir.gt.0) then
+              recyctmp=recyceir(istrai)
+            else
+              recyctmp=recyc(is,istrai)
+            endif
+            eir_bal_prod(is,istrai) = gs_prod_3 * recyctmp
+            eir_bal_alph(is,istrai) = sclalph(b2eatcr(is),istrai)
+            eir_bal_stra(is,istrai) = sclstra(b2eatcr(is),istrai)
+          end do
+        endif
+#endif
 #if(defined(_OPENMP) && !defined(FIXED_POINT))
 !$OMP PARALLEL DEFAULT(NONE)
 !$OMP& SHARED(nCv,ns,dtim,sna0,smo0,smr0,smd0,she0,shi0,shn0)
@@ -3035,10 +2919,6 @@ c   and apply linearisation
 !$OMP& SHARED(sne_av_pael,sne_av_pmel)
 !$OMP& SHARED(see_av_eael,see_av_emel,see_av_eiel,see_av_epel)
 !$OMP& SHARED(sei_av_eapl,sei_av_empl,sei_av_eipl,sei_av_eppl)
-!$OMP& SHARED(eirene_mc_papl_sna0to1,eirene_mc_pmpl_sna0to1)
-!$OMP& SHARED(eirene_mc_pipl_sna0to1,eirene_mc_pppl_sna0to1)
-!$OMP& SHARED(eirene_mc_mapl_smo0to3,eirene_mc_mmpl_smo0to3)
-!$OMP& SHARED(eirene_mc_mipl_smo0to3,eirene_mc_mppl_smo0to3)
 !$OMP& SHARED(eirene_mc_paat_sna_bal,eirene_mc_pmat_sna_bal)
 !$OMP& SHARED(eirene_mc_piat_sna_bal,eirene_mc_paml_sna_bal)
 !$OMP& SHARED(eirene_mc_pmml_sna_bal,eirene_mc_piml_sna_bal)
@@ -3148,78 +3028,8 @@ c                  end if !}
                     sna0(ic,0,is)=sna0(ic,0,is)+rf0*abs(t0)
                     sna0(ic,1,is)=sna0(ic,1,is)-
      1               rf0*abs(t0)/st%pl%na(ic,is)
-#ifndef FIXED_POINT
-                    if (balance_netcdf.ne.0 .or.
-     *                  switch%write_eirene_sources.ne.0) then
-cdjm Jan2017 Calculate linearised components of source
-                      if (t0.ge.0.0_R8) then
-                        eirene_mc_papl_sna0to1(ic,0,is,istrai)=
-     &                    eirene_mc_papl_sna0to1(ic,0,is,istrai)+
-     &                    t0_a*(1.0_R8+rf0)
-                        eirene_mc_pmpl_sna0to1(ic,0,is,istrai)=
-     &                    eirene_mc_pmpl_sna0to1(ic,0,is,istrai)+
-     &                    t0_m*(1.0_R8+rf0)
-                        eirene_mc_pipl_sna0to1(ic,0,is,istrai)=
-     &                    eirene_mc_pipl_sna0to1(ic,0,is,istrai)+
-     &                    t0_i*(1.0_R8+rf0)
-                        eirene_mc_pppl_sna0to1(ic,0,is,istrai)=
-     &                    eirene_mc_pppl_sna0to1(ic,0,is,istrai)+
-     &                    t0_p*(1.0_R8+rf0)
-                        eirene_mc_papl_sna0to1(ic,1,is,istrai)=
-     &                    eirene_mc_papl_sna0to1(ic,1,is,istrai)-
-     &                    rf0*t0_a/st%pl%na(ic,is)
-                        eirene_mc_pmpl_sna0to1(ic,1,is,istrai)=
-     &                    eirene_mc_pmpl_sna0to1(ic,1,is,istrai)-
-     &                    rf0*t0_m/st%pl%na(ic,is)
-                        eirene_mc_pipl_sna0to1(ic,1,is,istrai)=
-     &                    eirene_mc_pipl_sna0to1(ic,1,is,istrai)-
-     &                    rf0*t0_i/st%pl%na(ic,is)
-                        eirene_mc_pppl_sna0to1(ic,1,is,istrai)=
-     &                    eirene_mc_pppl_sna0to1(ic,1,is,istrai)-
-     &                    rf0*t0_p/st%pl%na(ic,is)
-                      else
-                        eirene_mc_papl_sna0to1(ic,0,is,istrai)=
-     &                    eirene_mc_papl_sna0to1(ic,0,is,istrai)-
-     &                    rf0*t0_a
-                        eirene_mc_pmpl_sna0to1(ic,0,is,istrai)=
-     &                    eirene_mc_pmpl_sna0to1(ic,0,is,istrai)-
-     &                    rf0*t0_m
-                        eirene_mc_pipl_sna0to1(ic,0,is,istrai)=
-     &                    eirene_mc_pipl_sna0to1(ic,0,is,istrai)-
-     &                    rf0*t0_i
-                        eirene_mc_pppl_sna0to1(ic,0,is,istrai)=
-     &                    eirene_mc_pppl_sna0to1(ic,0,is,istrai)-
-     &                    rf0*t0_p
-                        eirene_mc_papl_sna0to1(ic,1,is,istrai)=
-     &                    eirene_mc_papl_sna0to1(ic,1,is,istrai)+
-     &                    (1.0_R8+rf0)*t0_a/st%pl%na(ic,is)
-                        eirene_mc_pmpl_sna0to1(ic,1,is,istrai)=
-     &                    eirene_mc_pmpl_sna0to1(ic,1,is,istrai)+
-     &                    (1.0_R8+rf0)*t0_m/st%pl%na(ic,is)
-                        eirene_mc_pipl_sna0to1(ic,1,is,istrai)=
-     &                    eirene_mc_pipl_sna0to1(ic,1,is,istrai)+
-     &                    (1.0_R8+rf0)*t0_i/st%pl%na(ic,is)
-                        eirene_mc_pppl_sna0to1(ic,1,is,istrai)=
-     &                    eirene_mc_pppl_sna0to1(ic,1,is,istrai)+
-     &                    (1.0_R8+rf0)*t0_p/st%pl%na(ic,is)
-                      endif
-                    endif
-#endif
                   elseif(linearisation.eq.0) then !}{
                     sna0(ic,0,is)=sna0(ic,0,is)+t0
-#ifndef FIXED_POINT
-                    if (balance_netcdf.ne.0 .or.
-     *                  switch%write_eirene_sources.ne.0) then
-                      eirene_mc_papl_sna0to1(ic,0,is,istrai)= !djm Jan2017
-     &                 eirene_mc_papl_sna0to1(ic,0,is,istrai)+t0_a
-                      eirene_mc_pmpl_sna0to1(ic,0,is,istrai)=
-     &                 eirene_mc_pmpl_sna0to1(ic,0,is,istrai)+t0_m
-                      eirene_mc_pipl_sna0to1(ic,0,is,istrai)=
-     &                 eirene_mc_pipl_sna0to1(ic,0,is,istrai)+t0_i
-                      eirene_mc_pppl_sna0to1(ic,0,is,istrai)=
-     &                 eirene_mc_pppl_sna0to1(ic,0,is,istrai)+t0_p
-                    endif
-#endif
                   end if !}
 #ifndef FIXED_POINT
                   if (balance_netcdf.ne.0 .or.
@@ -3308,78 +3118,8 @@ cxpb 2002.01.28 moved to cell-centered velocities
      .               t0+RF0*ABS(t0)*ST%PL%UA(IC,IS)/VTHE
                     smo0(IC,1,IS)=smo0(IC,1,IS)-
      .               RF0*ABS(t0)/VTHE
-#ifndef FIXED_POINT
-                    if (balance_netcdf.ne.0 .or.
-     *                  switch%write_eirene_sources.ne.0) then
-cdjm Jan2017 Calculate linearised components of source
-                      if (t0.ge.0.0_R8) then
-                        eirene_mc_mapl_smo0to3(ic,0,is,istrai)=
-     &                   eirene_mc_mapl_smo0to3(ic,0,is,istrai)+
-     &                   (1.0_R8+rf0*st%pl%ua(ic,is)/vthe)*t0_a
-                        eirene_mc_mmpl_smo0to3(ic,0,is,istrai)=
-     &                   eirene_mc_mmpl_smo0to3(ic,0,is,istrai)+
-     &                   (1.0_R8+rf0*st%pl%ua(ic,is)/vthe)*t0_m
-                        eirene_mc_mipl_smo0to3(ic,0,is,istrai)=
-     &                   eirene_mc_mipl_smo0to3(ic,0,is,istrai)+
-     &                   (1.0_R8+rf0*st%pl%ua(ic,is)/vthe)*t0_i
-                        eirene_mc_mppl_smo0to3(ic,0,is,istrai)=
-     &                   eirene_mc_mppl_smo0to3(ic,0,is,istrai)+
-     &                   (1.0_R8+rf0*st%pl%ua(ic,is)/vthe)*t0_p
-                        eirene_mc_mapl_smo0to3(ic,1,is,istrai)=
-     &                   eirene_mc_mapl_smo0to3(ic,1,is,istrai)-
-     &                   rf0*t0_a/vthe
-                        eirene_mc_mmpl_smo0to3(ic,1,is,istrai)=
-     &                   eirene_mc_mmpl_smo0to3(ic,1,is,istrai)-
-     &                   rf0*t0_m/vthe
-                        eirene_mc_mipl_smo0to3(ic,1,is,istrai)=
-     &                   eirene_mc_mipl_smo0to3(ic,1,is,istrai)-
-     &                   rf0*t0_i/vthe
-                        eirene_mc_mppl_smo0to3(ic,1,is,istrai)=
-     &                   eirene_mc_mppl_smo0to3(ic,1,is,istrai)-
-     &                   rf0*t0_p/vthe
-                      else
-                        eirene_mc_mapl_smo0to3(ic,0,is,istrai)=
-     &                   eirene_mc_mapl_smo0to3(ic,0,is,istrai)+
-     &                   (1.0_R8-rf0*st%pl%ua(ic,is)/vthe)*t0_a
-                        eirene_mc_mmpl_smo0to3(ic,0,is,istrai)=
-     &                   eirene_mc_mmpl_smo0to3(ic,0,is,istrai)+
-     &                   (1.0_R8-rf0*st%pl%ua(ic,is)/vthe)*t0_m
-                        eirene_mc_mipl_smo0to3(ic,0,is,istrai)=
-     &                   eirene_mc_mipl_smo0to3(ic,0,is,istrai)+
-     &                   (1.0_R8-rf0*st%pl%ua(ic,is)/vthe)*t0_i
-                        eirene_mc_mppl_smo0to3(ic,0,is,istrai)=
-     &                   eirene_mc_mppl_smo0to3(ic,0,is,istrai)+
-     &                   (1.0_R8-rf0*st%pl%ua(ic,is)/vthe)*t0_p
-                        eirene_mc_mapl_smo0to3(ic,1,is,istrai)=
-     &                   eirene_mc_mapl_smo0to3(ic,1,is,istrai)+
-     &                   rf0*t0_a/vthe
-                        eirene_mc_mmpl_smo0to3(ic,1,is,istrai)=
-     &                   eirene_mc_mmpl_smo0to3(ic,1,is,istrai)+
-     &                   rf0*t0_m/vthe
-                        eirene_mc_mipl_smo0to3(ic,1,is,istrai)=
-     &                   eirene_mc_mipl_smo0to3(ic,1,is,istrai)+
-     &                   rf0*t0_i/vthe
-                        eirene_mc_mppl_smo0to3(ic,1,is,istrai)=
-     &                   eirene_mc_mppl_smo0to3(ic,1,is,istrai)+
-     &                   rf0*t0_p/vthe
-                      endif
-                    endif
-#endif
                   elseif (linearisation.eq.0) then !}{
                     smo0(IC,0,IS)=smo0(IC,0,IS)+t0
-#ifndef FIXED_POINT
-                    if (balance_netcdf.ne.0 .or.
-     *                  switch%write_eirene_sources.ne.0) then
-                      eirene_mc_mapl_smo0to3(ic,0,is,istrai)= !djm Jan2017
-     &                 eirene_mc_mapl_smo0to3(ic,0,is,istrai)+t0_a
-                      eirene_mc_mmpl_smo0to3(ic,0,is,istrai)=
-     &                 eirene_mc_mmpl_smo0to3(ic,0,is,istrai)+t0_m
-                      eirene_mc_mipl_smo0to3(ic,0,is,istrai)=
-     &                 eirene_mc_mipl_smo0to3(ic,0,is,istrai)+t0_i
-                      eirene_mc_mppl_smo0to3(ic,0,is,istrai)=
-     &                 eirene_mc_mppl_smo0to3(ic,0,is,istrai)+t0_p
-                    endif
-#endif
                   end if !}
 #ifndef FIXED_POINT
                   if (balance_netcdf.ne.0 .or.
@@ -4408,12 +4148,12 @@ csw 26jan2011
       call dealloc_b2mod_eirdiag
 #endif
 csw 26feb2014
-      if(allocated(sni_av)) then
+      if(av_alloc) then
        deallocate(sni_av)
        deallocate(smo_av)
        deallocate(see_av)
        deallocate(sei_av)
-       if (allocated(sni_av_papl)) then !djm Jan2017
+       if (associated(sni_av_papl)) then !djm Jan2017
          deallocate(sne_av_pael)
          deallocate(sne_av_pmel)
          deallocate(sne_av_piel)
@@ -5767,5 +5507,122 @@ c!###}
 
       return
       end subroutine delete_initial_fort_file
+
+#ifndef FIXED_POINT
+      subroutine eirene_mc_balance (nCv,ns,geo,mpg)
+*     ------------------------------------------------------------------
+*     EIRENE_MC_BALANCE computes the particle and parallel momentum
+*     sources from Eirene per stratum and species, as used in the last
+*     solution of the equations, for balance.nc, the movies and the IDS.
+*     The linearisation is that of eirene_mc.
+*     ------------------------------------------------------------------
+      use b2mod_constants
+      implicit none
+      integer, intent(in) :: nCv, ns
+      type (geometry), intent(in) :: geo
+      type (mapping), intent(in) :: mpg
+*   ..local variables
+      integer :: ic, is, ifl, istrai
+      real (kind=R8) :: t0, t00, t(4), c0(4), c1(4), rf0, vthe, fac,
+     &  prod, alph, stra, w0(nCv,4), w1(nCv,4)
+      logical :: lv
+
+      if (.not.allocated(eirene_mc_papl_sna_bal)) return
+      if (.not.associated(sni_av_papl)) return
+#if(defined(_OPENMP))
+!$OMP PARALLEL DO DEFAULT(SHARED) COLLAPSE(2) SCHEDULE(DYNAMIC)
+!$OMP& PRIVATE(ic,is,ifl,istrai,t0,t00,t,c0,c1,rf0,vthe,fac)
+!$OMP& PRIVATE(prod,alph,stra,lv,w0,w1)
+#endif
+      do istrai=1,size(eirene_mc_papl_sna_bal,3)
+        do is=0,ns-1
+          eirene_mc_papl_sna_bal(:,is,istrai)=0.0_R8
+          eirene_mc_pmpl_sna_bal(:,is,istrai)=0.0_R8
+          eirene_mc_pipl_sna_bal(:,is,istrai)=0.0_R8
+          eirene_mc_pppl_sna_bal(:,is,istrai)=0.0_R8
+          eirene_mc_mapl_smo_bal(:,is,istrai)=0.0_R8
+          eirene_mc_mmpl_smo_bal(:,is,istrai)=0.0_R8
+          eirene_mc_mipl_smo_bal(:,is,istrai)=0.0_R8
+          eirene_mc_mppl_smo_bal(:,is,istrai)=0.0_R8
+          if (is_neutral(is).and..not.lneustra) cycle
+          ifl=fluids_list(is)
+          lv=crcstra(istrai).eq.'V'
+          prod=eir_bal_prod(is,istrai)
+          alph=eir_bal_alph(is,istrai)
+          stra=eir_bal_stra(is,istrai)
+          fac=1.0_R8/sqrt(am(is)*mp/me)
+          do ic=1,min(nCv,mpg%nCi)
+            if (mpg%cvReg(ic).eq.0) cycle
+*   ..particles
+            rf0=eir_bal_rf(1)
+            t00=sni_av(ic,ifl,istrai)*prod
+            t0=t00
+            t(1)=sni_av_papl(ic,ifl,istrai)*prod
+            t(2)=sni_av_pmpl(ic,ifl,istrai)*prod
+            t(3)=sni_av_pipl(ic,ifl,istrai)*prod
+            t(4)=sni_av_pppl(ic,ifl,istrai)*prod
+            if (eir_bal_dpc.eq.2) then
+              t0=0.0_R8
+              t=0.0_R8
+            endif
+            if (.not.lv .or. t00.gt.0.0_R8) then
+              t0=t00*alph
+              t=t*alph
+            endif
+            if (eir_bal_lin.eq.0) then
+              c0=t
+              c1=0.0_R8
+            else if (t0.ge.0.0_R8) then
+              c0=t*(1.0_R8+rf0)
+              c1=-(rf0*t/eir_bal_na(ic,is))
+            else
+              c0=-(rf0*t)
+              c1=(1.0_R8+rf0)*t/eir_bal_na(ic,is)
+            endif
+            w0(ic,:)=c0*eir_bal_corr(ic,is)
+            w1(ic,:)=c1*eir_bal_corr(ic,is)
+*   ..parallel momentum
+            rf0=eir_bal_rf(2)
+            t0=smo_av(ic,ifl,istrai)*prod*stra*geo%cvHz(ic)
+            t(1)=smo_av_mapl(ic,ifl,istrai)*prod*stra*geo%cvHz(ic)
+            t(2)=smo_av_mmpl(ic,ifl,istrai)*prod*stra*geo%cvHz(ic)
+            t(3)=smo_av_mipl(ic,ifl,istrai)*prod*stra*geo%cvHz(ic)
+            t(4)=smo_av_mppl(ic,ifl,istrai)*prod*stra*geo%cvHz(ic)
+            vthe=sqrt(eir_bal_te(ic)/me)*fac
+            if (eir_bal_lin.eq.0) then
+              c0=t
+              c1=0.0_R8
+            else if (t0.ge.0.0_R8) then
+              c0=(1.0_R8+rf0*eir_bal_ua(ic,is)/vthe)*t
+              c1=-(rf0*t/vthe)
+            else
+              c0=(1.0_R8-rf0*eir_bal_ua(ic,is)/vthe)*t
+              c1=rf0*t/vthe
+            endif
+            t=c0+c1*eir_bal_ub(ic,is)
+            eirene_mc_mapl_smo_bal(ic,is,istrai)=t(1)
+            eirene_mc_mmpl_smo_bal(ic,is,istrai)=t(2)
+            eirene_mc_mipl_smo_bal(ic,is,istrai)=t(3)
+            eirene_mc_mppl_smo_bal(ic,is,istrai)=t(4)
+          end do
+          do ic=1,min(nCv,mpg%nCi)
+            if (mpg%cvReg(ic).eq.0) cycle
+            eirene_mc_papl_sna_bal(ic,is,istrai)=
+     &       w0(ic,1)+w1(ic,1)*eir_bal_nb(ic,is)
+            eirene_mc_pmpl_sna_bal(ic,is,istrai)=
+     &       w0(ic,2)+w1(ic,2)*eir_bal_nb(ic,is)
+            eirene_mc_pipl_sna_bal(ic,is,istrai)=
+     &       w0(ic,3)+w1(ic,3)*eir_bal_nb(ic,is)
+            eirene_mc_pppl_sna_bal(ic,is,istrai)=
+     &       w0(ic,4)+w1(ic,4)*eir_bal_nb(ic,is)
+          end do
+        end do
+      end do
+#if(defined(_OPENMP))
+!$OMP END PARALLEL DO
+#endif
+      return
+      end subroutine eirene_mc_balance
+#endif
 
       end module b2mod_eirene

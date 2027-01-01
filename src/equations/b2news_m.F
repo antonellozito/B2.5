@@ -373,7 +373,7 @@ c b2npmo with rxf = 0 and recompute fluxes.
 #ifdef WITH_FTIMINGS
       call timer%start("parallel")
 #endif
-!$omp parallel do default(none)
+!$omp parallel do default(none) schedule(dynamic)
 !$omp& private(is, iCv, solvedum, solvedm2,na_min)
 !$omp& firstprivate(last_solve_9) lastprivate(last_solve_9)
 !$omp& shared(switch, st, geo, mpg)
@@ -475,7 +475,7 @@ c b2npmo with rxf = 0 and recompute fluxes.
 
 #if ( defined(_OPENMP) && !defined(NO_OPENMP_B2NEWS_UNDERSCORE_M_LOOP2))
 !! FR possible loop (2) for use with OpenMP
-!$omp parallel do default(none)
+!$omp parallel do default(none) schedule(dynamic)
 !$omp& private(is)
 !$omp& shared(nCv, nFc, nVx, switch, st, ismain, geo, mpg)
 #endif
@@ -688,7 +688,7 @@ csw 11oct2012 added check on Coriolis force (taken from b2news)
 
 #if ( defined(_OPENMP) && !defined(NO_OPENMP_B2NEWS_UNDERSCORE_M_LOOP3))
 !! FR possible loop (3) for use with OpenMP
-!$omp parallel do default(none)
+!$omp parallel do default(none) schedule(dynamic)
 !$omp& private(is)
 !$omp& shared(nCv, nFc, nVx, ismain, switch, geo, mpg, st, ns)
 #ifdef DBG
@@ -835,6 +835,11 @@ csw 06dec2012 finally re-evaluate particle fluxes
 c   (necessary to work out new rescaling factors sclrtio/sclalph in neutr_scl)
       if(switch%re_eval_prtls_fluxes.eq.1.or.
      &                                      switch%use_eirene.ne.0) then  !srv 28.06.13 {
+#if ( defined(_OPENMP) && !defined(NO_OPENMP_B2NEWS_UNDERSCORE_LOOP3) )
+!$omp parallel do default(none) schedule(dynamic)
+!$omp& private(is, iCv)
+!$omp& shared(nCv, nFc, nVx, ismain, switch, geo, mpg, st, ns)
+#endif
         do is=0,ns-1
           do iCv = 1, nCv
             st%pl%na(iCv,is)=min(max(st%pl%na(iCv,is),
@@ -847,6 +852,9 @@ c   (necessary to work out new rescaling factors sclrtio/sclalph in neutr_scl)
           call b2tfnb (nCv, nFc, nVx, is, ismain,
      &      switch, geo, mpg, st%pl, st%dv, st%co, st%rt, .false.)
         enddo                                                            !srv 01.10.99
+#if ( defined(_OPENMP) && !defined(NO_OPENMP_B2NEWS_UNDERSCORE_LOOP3) )
+!$omp end parallel do
+#endif
 *      ..compute electron drift velocities
         call b2tfed (nCv, nFc, nVx, switch, geo, mpg, st%dv%facdrift,
      &    st%dv%fac_ExB, st%dv%ne, st%pl%te, st%pl%po,
