@@ -250,9 +250,9 @@ c   ..electric current density
           wrk(:) = wrk(:)/geo%cvVol(:)
           call put_chord_field2('rrahisum', wrk)
           do is=1,ns
-            wrk3(:,is) = state%srw%rsana(:,is-1)/geo%cvVol(:)
+            wrk3(:,is) = state%srw%rrana(:,is-1)/geo%cvVol(:)
           enddo
-          call put_chord_field3('rsana', wrk3)
+          call put_chord_field3('rrana', wrk3)
           do is=1,ns
             wrk3(:,is) = state%srw%rcxhi(:,is-1)/geo%cvVol(:)
           enddo
