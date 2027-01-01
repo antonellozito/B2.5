@@ -72,7 +72,7 @@ BLD = ar rucv
 GRLIBES  = ${LD_NCARG}
 PLLIBES  = ${LD_MSCL}
 # NAG after the other BLAS libraries: its own BLAS may not be thread-safe
-LDLIBES += $(filter-out -lnag%,${LD_NAG}) ${LD_MKL} ${LD_NAG} ${LD_NETCDF} ${LD_SSP}
+LDLIBES += $(filter-out -lnag%,${LD_NAG}) ${LD_MKL} $(if $(filter -lnag%,${LD_NAG})${LD_MKL},${LD_NAG}) ${LD_NETCDF} ${LD_SSP}
 
 ifdef LD_CATALYST
   CXXFLAGS = -std=c++11 -DPARAVIEW_MAJOR_VERSION=${PARAVIEW_MAJOR_VERSION}
@@ -154,7 +154,6 @@ endif
 LD = $(FC)
 LN = $(FN)
 # LDOPTS = -Bstatic
-LDOPTS += -L$(EBROOTSUITESPARSE)/lib
 
 
 #!!!Local Variables:
