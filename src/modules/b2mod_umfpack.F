@@ -232,7 +232,18 @@
         real(c_double)     ::
      &       control(umfpack_control), info(umfpack_info)
 
-        type(c_ptr)        :: symbolic, numeric
+        type(c_ptr)        :: numeric
+
+        ! Symbolic factorizations of the last matrix patterns: they depend
+        ! only on the positions of the (non-zero) elements
+        integer, parameter :: nkept = 4
+        type(c_ptr), save  :: symbolic(nkept)
+        integer(c_int), allocatable, save :: Apkept(:,:), Aikept(:,:)
+        integer, save      :: nused = 0, last = 0
+        integer            :: i, k
+#ifdef _OPENMP
+!$omp threadprivate(symbolic, Apkept, Aikept, nused, last)
+#endif
 
         ! Read in matrix from b2mod_ma28
         ! (storage can perhaps be moved in the future)
@@ -258,11 +269,40 @@
         call UmfpackDefaultsDI(control)
 
         ! Set symbolic factorization
-        call UmfpackSymbolicDI(n, n, Ap, Ai, Ax, symbolic,
-     &       control, info)
+        ! (only for a pattern which is not among those kept)
+        if (allocated(Apkept)) then
+          if (size(Apkept,1).ne.n+1 .or. size(Aikept,1).lt.nnz) then
+            do i = 1, nused
+              call UmfpackFreeSymbolicDI(symbolic(i))
+            end do
+            deallocate(Apkept, Aikept)
+          end if
+        end if
+        if (.not.allocated(Apkept)) then
+          allocate(Apkept(n+1,nkept), Aikept(size(irnh),nkept))
+          nused = 0
+          last = 0
+        end if
+        k = 0
+        do i = 1, nused
+          if (any(Apkept(:,i).ne.Ap)) cycle
+          if (any(Aikept(1:Ap(n+1),i).ne.Ai(1:Ap(n+1)))) cycle
+          k = i
+          exit
+        end do
+        if (k.eq.0) then
+          k = mod(last,nkept)+1
+          last = k
+          if (k.le.nused) call UmfpackFreeSymbolicDI(symbolic(k))
+          nused = max(nused,k)
+          call UmfpackSymbolicDI(n, n, Ap, Ai, Ax, symbolic(k),
+     &         control, info)
+          Apkept(:,k) = Ap
+          Aikept(1:Ap(n+1),k) = Ai(1:Ap(n+1))
+        end if
 
         ! Compute numerical factorization
-        call UmfpackNumericDI(Ap, Ai, Ax, symbolic, numeric,
+        call UmfpackNumericDI(Ap, Ai, Ax, symbolic(k), numeric,
      &       control, info)
 
         ! Compute the solution
@@ -272,9 +312,6 @@
             print *, 'Linear solver may not have converged, info: ',
      &              info(1)
         end if
-
-        ! Destroy symbolic
-        call UmfpackFreeSymbolicDI(symbolic)
 
         ! Destroy numeric
         call UmfpackFreeNumericDI(numeric)

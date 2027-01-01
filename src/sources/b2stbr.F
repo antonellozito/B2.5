@@ -24,8 +24,7 @@
      &          b2stbr_first_flight_she0to3,b2stbr_first_flight_shi0to3,
 #endif
 #ifdef B25_EIRENE
-     &          eirene_mc_papl_sna0to1, eirene_mc_pmpl_sna0to1,
-     &          eirene_mc_pipl_sna0to1, eirene_mc_pppl_sna0to1,
+     &          eir_bal_corr,
      &          eirene_mc_core_sna0to1,
 #endif
      &          balance_netcdf
@@ -652,15 +651,8 @@ c   --> better solution wanted here..
                 sna0_eir(iCv,1,is) = sna0_eir(iCv,1,is)*t(k)
 #ifndef FIXED_POINT
 *   ..the parts of the EIRENE source in balance.nc: rescaled as well
-                if (allocated(eirene_mc_papl_sna0to1)) then
-                  eirene_mc_papl_sna0to1(iCv,:,is,:) =
-     &             eirene_mc_papl_sna0to1(iCv,:,is,:)*t(k)
-                  eirene_mc_pmpl_sna0to1(iCv,:,is,:) =
-     &             eirene_mc_pmpl_sna0to1(iCv,:,is,:)*t(k)
-                  eirene_mc_pipl_sna0to1(iCv,:,is,:) =
-     &             eirene_mc_pipl_sna0to1(iCv,:,is,:)*t(k)
-                  eirene_mc_pppl_sna0to1(iCv,:,is,:) =
-     &             eirene_mc_pppl_sna0to1(iCv,:,is,:)*t(k)
+                if (allocated(eir_bal_corr)) then
+                  eir_bal_corr(iCv,is) = eir_bal_corr(iCv,is)*t(k)
                   eirene_mc_core_sna0to1(iCv,:,is) =
      &             eirene_mc_core_sna0to1(iCv,:,is)*t(k)
                 endif

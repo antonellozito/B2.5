@@ -327,7 +327,7 @@ c time-dependent treatment
 !!FR aa5, wrk1 are used outside parallel region but are output arguments
 !!FR and thus their contents should not matter
 !!FR all other variables are shared
-!$omp parallel do default(none)
+!$omp parallel do default(none) schedule(dynamic)
 !$omp& shared(geo, nCv, nFc, nVx, switch, mpg, psnl)
 !$omp& shared(co, co_ns, dv, pl, rt, srw, sr)
 !$omp& shared(st_ext, ehxp)
@@ -692,7 +692,8 @@ c    ..compare matrices
      &    b2npmo_solvedum, itcnt, rxg_npmo, rob, rob1, pb,
      &    pb1, pl%ua(:,is), smb,
      &    flcb, cvcb, dv%resmo(:,is), ctcfb, dv%corua(:,is),
-     &    dv%pcca(:,:,is), aa, wrk1, 'b2usmo_'//chns)
+     &    dv%pcca(:,:,is), aa, wrk1, 'b2usmo_'//chns,
+     &    rxf.ne.0.0_R8)
          last_solve_9(0:mpg%nnreg(0)) = solvemo(is,0:mpg%nnreg(0))
 csw 21feb2014 added this else branch
        else
@@ -760,7 +761,8 @@ c     ..compare 9-pt stencil matrix
         call b2usmo (nCv, nFc, nVx, switch, geo, mpg, mpg%nnreg(0),
      &    solvemt, itcnt, rxg_npmo, ro, rz, pr, pz, wrk0,
      &    smt, flct, cvct,
-     &    dv%resmt, ctcft, dv%corut, dv%pccm, aa, wrk1, 'b2usmo_total')
+     &    dv%resmt, ctcft, dv%corut, dv%pccm, aa, wrk1, 'b2usmo_total',
+     &    rxf.ne.0.0_R8)
         last_solve_9(0:mpg%nnreg(0)) = solvemt(0:mpg%nnreg(0))
       else
         dv%pccm  = 0.0_R8

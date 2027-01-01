@@ -100,6 +100,9 @@
      , , only : eirene_wneutrals_init
       use b2mod_eirene
      , , only : eirene_mc_final
+#ifndef FIXED_POINT
+     , , eirene_mc_balance
+#endif
 #ifdef NAGFOR
       use f90_unix_proc ! IGNORE
 #endif
@@ -2547,7 +2550,17 @@ csw 09oct2012 set default potential already at this point (BCs)
         endif
 !djm Jun2017
 #ifndef FIXED_POINT
-        if((balance_netcdf.ne.0).and.(ntim.gt.0)) then
+*   ..Eirene sources per stratum: now only if they are averaged or
+*     written during the run, otherwise once at its end (b2mndr_2)
+#ifdef B25_EIRENE
+        if(balance_average.ne.0 .or. ids_save.gt.0 .or. ids_av.gt.0
+     &     .or. delta_ids_time.gt.0.0_R8
+     &     .or. switch%write_eirene_sources.ne.0
+     &     .or. switch%write_chord_eirene_sources.ne.0)
+     &    call eirene_mc_balance(nCv,ns,geo,mpg)
+#endif
+        if((balance_netcdf.ne.0).and.(ntim.gt.0).and.
+     &     (balance_average.ne.0)) then
           call update_average_balance(state,itim,ntim)
         endif
 #endif
@@ -3592,6 +3605,9 @@ cxpb Copy the IDS to a temporary location with the new DD and then bring it back
 #endif
 
       call subini ('b2mndr_2')
+#if ( defined(B25_EIRENE) && !defined(FIXED_POINT) )
+      if(ntim.gt.0) call eirene_mc_balance(mpg%nCv,state%ns,geo,mpg)
+#endif
       if(quitexist)
      1 write(*,*) 'stopping because .quit seen'
       if(quitexist_) write(*,*) 'stopping because _quit seen'            !srv 13.04.11
@@ -3770,6 +3786,8 @@ cxpb Copy the IDS to a temporary location with the new DD and then bring it back
 #ifndef NO_CDF
         if (balance_average .ne. 0) then
           call update_average_balance(state,itim,-1) ! scale quantities by 1/itim if averaged
+        else if (ntim.gt.0) then ! no average: arrays of the last step
+          call update_average_balance(state,0,ntim)
         endif
         call write_balance(nCv,nFc,nVx,ns,geo,mpg)
 #else
