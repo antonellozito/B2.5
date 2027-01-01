@@ -2737,6 +2737,11 @@ c new CDF chord option
             call b2trace(ns,ismain,dtim,geo,mpg,state,switch,state_ext)
           endif
         endif
+#ifdef SOLPS_LIVE
+*    ..live data for solpsviewer
+        call b2live(.false.,itim,tim,dtim,tally,nCv,nFc,ns,geo,mpg,
+     .              state,state_ext,switch)
+#endif
 *    ..loop
 #endif
         inquire(file='_quit',exist=quitexist_)                           !srv 18.05.09 13.04.11
@@ -3662,6 +3667,11 @@ cxpb Copy the IDS to a temporary location with the new DD and then bring it back
       call cfwuin (nout(7), 3, idum, 'nCv,nFc,ns')
       call write_b2fplasma (nout(7), nCv, nFc, ns, state)
       close(nout(7))
+#if ( defined(SOLPS_LIVE) && !defined(FIXED_POINT) )
+*   ..live data for solpsviewer: last state, end of the run
+      call b2live(.true.,itim,tim,dtim,tally,nCv,nFc,ns,geo,mpg,
+     .            state,state_ext,switch)
+#endif
 
 *   ..mms steady-state error analysis
       if(switch%use_mms.eq.1.and.switch%iout_b2wdat.eq.10) then          !srv 26.02.18 {

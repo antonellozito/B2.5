@@ -4,6 +4,10 @@
 !     for adjoint AD to avoid side-effect variables
       use b2mod_ad
      & , only : fmt
+#ifdef SOLPS_LIVE
+      use b2mod_live
+     & , only : live_unit, live_put
+#endif
       implicit none
       integer nput, n
       real (kind=R8) ::
@@ -22,6 +26,13 @@
 *     ------------------------------------------------------------------
 *!!   Note: set ifmt to select the desired format.
 *     ------------------------------------------------------------------
+#ifdef SOLPS_LIVE
+*   ..live data for solpsviewer
+      if (nput.eq.live_unit) then
+       call live_put (n, refun, id)
+       return
+      endif
+#endif
 *   ..preliminaries
       idcod = '*cf:'
       idtyp = 'real'

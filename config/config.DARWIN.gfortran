@@ -12,6 +12,9 @@ LD_SSP ?= -L${SUITESPARSE_HOME}/lib -lumfpack -lamd -lcolamd -lsuitesparseconfig
 DEFINES += -DUMFPACK
 endif
 
+# Live data of a run in progress for solpsviewer, through shared memory
+DEFINES += -DSOLPS_LIVE
+
 # Strip -Wl,--defsym from the IMAS pkg-config output (also applied in config.common.gfortran)
 LD_AL_FILTER = sed -E 's/-Wl,--defsym,[^[:space:]]+[[:space:]]*//g'
 LD_AL = $(shell pkg-config ${IMAS_PKG_LIST} --libs | ${LD_AL_FILTER})

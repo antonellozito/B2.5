@@ -6,6 +6,10 @@ LD_NCARG   = -L${NCARG_LIB_DIR} -lncarg -lncarg_gks -lncarg_c -lX11 -lXext ${CAI
 LD_NAG     = $(addprefix -L,${LAPACK_LIB_DIR}) -llapack $(addprefix -L,${BLAS_LIB_DIR}) -lblas
 LD_SSP     ?= -L${SUITESPARSE_LIB_DIR} -lumfpack -lamd -lcolamd -lsuitesparseconfig
 
+# Live data of a run in progress for solpsviewer, through shared memory
+DEFINES += -DSOLPS_LIVE
+LD_NETCDF += -lrt
+
 CPP = /usr/bin/cpp -traditional
 
 GFORTRAN_VERSION ?= $(shell ${FC} --version | head -1 | awk 'match($$0,/[0-9]+\.[0-9]+\.[0-9]+/){print substr($$0, RSTART, RLENGTH)}')
