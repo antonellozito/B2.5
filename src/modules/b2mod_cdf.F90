@@ -1,6 +1,9 @@
 module b2mod_cdf
   use b2mod_types , only : R8
   use b2mod_subsys
+#ifdef SOLPS_LIVE
+  use b2mod_live , only : live_trace_new, live_trace_on, live_trace_var
+#endif
   implicit none
 #ifndef NO_CDF
 # include <netcdf.inc>
@@ -3048,6 +3051,14 @@ contains
     external check_cdf_status, xerrab
     !
     call subini ('rwcdf')
+#ifdef SOLPS_LIVE
+    ! live data for solpsviewer only: no file, the sizes are known
+    if (rw.eq.'live' .and. .not.live_trace_new) then
+      call live_trace_var(data_name,data_set,0,1)
+      call subend ()
+      return
+    endif
+#endif
     iret = nf_inq_varid(ncid,data_name,varid)
     call check_cdf_status(iret)
     if(iret.ne.0) then
@@ -3087,6 +3098,19 @@ contains
     enddo
     if (debug) write(*,*) "istride=", istride
     if (debug) write(*,*) "imax=", imax
+#ifdef SOLPS_LIVE
+    if (live_trace_on) then
+      i = 0 ! only the quantities of each time step
+      if (nvdims.gt.0) then
+        if (dimnam.eq.timsav) i = (imax-1)/istride+1
+      endif
+      call live_trace_var(data_name,data_set,i,istride)
+      if (rw.eq.'live') then
+        call subend ()
+        return
+      endif
+    endif
+#endif
     iret = nf_inq_vartype(ncid,varid,vartyp)
     call check_cdf_status(iret)
     if(rw.eq.'read') then
